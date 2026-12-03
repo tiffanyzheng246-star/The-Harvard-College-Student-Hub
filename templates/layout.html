@@ -1,1 +1,24 @@
 <a href="{{ url_for('events_page') }}">Events</a>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+
+  <nav class="site-nav">
+    <a href="/">Home</a>
+    <a href="/calculator">Calculator</a>
+    <a href="{{ url_for('events_page') }}">Events</a>
+  </nav>
+
+  <main>
+    {% block main %}{% endblock %}
+  </main>
+
+</body>
+</html>

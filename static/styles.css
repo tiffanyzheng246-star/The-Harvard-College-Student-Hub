@@ -71,3 +71,7 @@
 .ev-m{font:13px system-ui,sans-serif;color:var(--ev-mute)}
 .ev-empty{color:var(--ev-mute);font:14px system-ui,sans-serif;padding:22px 0;text-align:center}
 @media(max-width:560px){.ev-page{padding:22px 14px}.ev-hero h1{font-size:28px}.ev-day{min-height:58px}.ev-pill{font-size:0;height:6px;padding:0}}
+.site-nav{display:flex;gap:22px;padding:16px 28px;border-bottom:1px solid #eadfda;background:#fff;font:600 14px system-ui,sans-serif}
+.site-nav a{color:#241b1c;text-decoration:none}
+.site-nav a:hover{color:#a51c30}
+body{margin:0}
