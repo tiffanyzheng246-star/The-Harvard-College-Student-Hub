@@ -1,0 +1,54 @@
+<!-- For Club Events --> 
+{% extends "layout.html" %}
+
+{% block title %}Club Events{% endblock %}
+
+{% block main %}
+<div class="ev-page">
+  <header class="ev-hero">
+    <h1>Harvard <span>Club Events</span></h1>
+    <p>Browse clubs by category, pick up to 15, and see everything they're hosting in one calendar.</p>
+    <div class="ev-stats">
+      <span class="ev-stat"><b id="statClubs">–</b> clubs</span>
+      <span class="ev-stat"><b id="statSites">–</b> with websites</span>
+      <span class="ev-stat">Pick up to <b>15</b></span>
+    </div>
+  </header>
+
+  <div class="ev-tabs" id="tabs"></div>
+
+  <div class="ev-grid">
+    <div>
+      <div class="ev-card">
+        <h2 class="ev-h"><span class="ev-step">1</span>Choose clubs</h2>
+        <input type="search" id="q" placeholder="Search clubs…">
+        <div class="ev-count"><b id="n">0</b> / 15 selected</div>
+        <div class="ev-chips" id="chips"></div>
+        <div id="sel" hidden></div>
+        <div id="clubs"></div>
+        <button class="ev-btn" id="go" disabled>Show events</button>
+        <div class="ev-note" id="src"></div>
+      </div>
+    </div>
+    <div>
+      <div class="ev-card">
+        <h2 class="ev-h"><span class="ev-step">2</span>Calendar</h2>
+        <div class="ev-nav"><button id="prev">‹</button><h3 id="mon"></h3><button id="next">›</button></div>
+        <div id="cal"></div>
+      </div>
+      <div class="ev-card">
+        <h2 class="ev-h"><span class="ev-step">3</span><span id="lh">Upcoming events</span></h2>
+        <div id="events"><div class="ev-empty">Select clubs and press “Show events”.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.EVENTS_API = {
+    clubs:  "{{ url_for('api_clubs') }}",
+    events: "{{ url_for('api_events') }}"
+  };
+</script>
+<script src="{{ url_for('static', filename='events.js') }}"></script>
+{% endblock %}
