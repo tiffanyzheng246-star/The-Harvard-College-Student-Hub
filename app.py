@@ -38,6 +38,9 @@ def _events_clubs():
 def events_page():
     return render_template("events.html")
 
+@app.route("/calculator")
+def calculator():
+    return render_template("calculator.html")
 
 @app.route("/api/clubs")
 def api_clubs():

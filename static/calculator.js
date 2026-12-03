@@ -11,7 +11,7 @@
 // each with { minPercent, letter, points }.
 // Decide your default cutoffs and label them as estimates on the page.
 const GRADE_SCALE = [
-    // TODO
+    {minPercent: 93, letter: "A", points: 4.0}
 ];
 
 // TODO: grade cap numbers from the official Harvard policy you
@@ -34,7 +34,7 @@ function itemToPercent(earned, possible) {
 // Input: array of item percentages (nulls = ungraded, skip them).
 // Output: average percentage, or null if nothing is graded.
 // Decide: average of percentages (your spec) vs. total points.
-function categoryAverage(itemPercents) {
+function categoryAverage(item) {
     // TODO
 }
 
