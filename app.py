@@ -2,7 +2,7 @@ import os
 import csv
 import re
 from pathlib import Path
-from flask import jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request
 
 # from helpers import apology, login_required, lookup, usd
 
