@@ -2,22 +2,24 @@
 
 {% block title %}
     <!-- TODO: plain text only, e.g. GPA Calculator -->
+     GPA Calculator
 {% endblock %}
 
 {% block main %}
 
-    <h1><!-- TODO: page heading --></h1>
+    <h1>Course Grades</h1>
 
     <!-- ========== SECTION 1: COURSE GRADES ========== -->
     <section id="courses-section">
-        <h2><!-- TODO: heading --></h2>
-        <p><!-- TODO: one sentence explaining the flow:
-                 add a course, add categories with weights, enter scores as earned/possible --></p>
+        <h2>Course Grade Calculator</h2>
+        <p>Input your grades along with the weighted percentages of each of your 
+            assignments to calculate the overall grade in the course.</p>
 
         <!-- Container that holds ALL course cards. JavaScript adds cards here. -->
         <div id="course-list"></div>
-
+        
         <!-- TODO: "Add course" button (id, type="button") -->
+         <button id="add-course" type="button">Add Course</button>
     </section>
 
     <!-- ========== SECTION 2: CUMULATIVE GPA ========== -->
@@ -77,23 +79,21 @@
         <div class="course-card">
 
             <label>
-                <!-- TODO: label text for course name -->
-                <input type="text" class="course-name">
-                <!-- TODO: placeholder, e.g. "CS 50" -->
+                Course Name
+                <input type="text" class="course-name" placeholder="cs50">
             </label>
 
             <label>
-                <!-- TODO: label text for credits -->
-                <input type="number" class="course-credits">
-                <!-- TODO: value, min, step -->
+                 Credits
+                <input type="number" class="course-credits" value="4" min="0" step="any">
             </label>
 
-            <!-- TODO: "Remove course" button (class="remove-course", type="button") -->
+             <button class="remove-course" type="button">Remove Course</button>
 
             <!-- Holds this course's category blocks -->
             <div class="category-list"></div>
 
-            <!-- TODO: "Add category" button (class="add-category", type="button") -->
+             <button class="add-category" type="button">Add Category</button>
 
             <!-- Course results -->
             <div class="course-results">
@@ -103,6 +103,7 @@
             </div>
 
             <!-- TODO: "Calculate course grade" button (class="calculate-course", type="button") -->
+             <button class="calculate-course" type="button">Calculate Grade</button>
 
             <!-- What-if for this course -->
             <div class="course-whatif">
