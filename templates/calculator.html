@@ -126,57 +126,79 @@
     </template>
 
     <!-- TEMPLATE 2: one category block (e.g. Psets, Midterm, Final) -->
-    <template id="category-template">
-        <div class="category-block">
+   <template id="category-template">
+        <details class="category-block" open>
 
-            <label>
-                 Category Name
-                <input type="text" class="category-name" placeholder="Psets">
-            </label>
+            <summary class="category-summary">
+                Category Details
+            </summary>
 
-            <label>
-                Category weight (% of course grade)
-                <input type="number" class="category-weight" min="0" max="100" step="any">
-            </label>
+            <div class="category-content">
 
-             <button class="remove-category" type="button">Remove course assignment</button>
+                <label>
+                    Assignment Category
+                    <input type="text" class="category-name"
+                        placeholder="Problem Sets">
+                </label>
 
-            <!-- Holds this category's item rows -->
-            <div class="item-list"></div>
+                <label>
+                    Category weight (% of course grade)
+                    <input type="number" class="category-weight"
+                        min="0" max="100" step="any">
+                </label>
 
-             <button class="add-item" type="button">Add course assignment</button>
+                <button class="remove-category" type="button">
+                    Remove Category
+                </button>
 
-            <!-- Category average, shown after calculating -->
-            <p class="category-average"></p>
-        </div>
+                <div class="item-list"></div>
+
+                <button class="add-item" type="button">
+                    Add Assignment
+                </button>
+
+                <p class="category-average"></p>
+
+            </div>
+        </details>
     </template>
 
     <!-- TEMPLATE 3: one item row (e.g. 43/50) -->
     <template id="item-template">
-        <div class="item-row">
+        <details class="item-row">
 
-            <label>
-                 Assignment Name
-                <input type="text" class="item-name" placeholder="pset1">
-            </label>
+            <summary class="item-summary">
+                Assignment Details
+            </summary>
 
-            <label>
-                 Points earned
-                <input type="number" class="item-earned" min="0" step="any" placeholder="43">
-            </label>
+            <div class="item-content">
 
-            <span>/</span>
+                <label>
+                    Assignment Name
+                    <input type="text" class="item-name"
+                        placeholder="Problem Set 1">
+                </label>
 
-            <label>
-                 Total points possible
-                <input type="number" class="item-possible" min="0.01" step="any" placeholder="50">
-            </label>
+                <label>
+                    Points earned
+                    <input type="number" class="item-earned"
+                        min="0" step="any" placeholder="43">
+                </label>
 
-            <!-- Optional: show the converted percentage for this row -->
-            <span class="item-percent"></span>
+                <label>
+                    Total points possible
+                    <input type="number" class="item-possible"
+                        min="0.01" step="any" placeholder="50">
+                </label>
 
-             <button class="remove-item" type="button">Remove assignment</button>
-        </div>
+                <span class="item-percent"></span>
+
+                <button class="remove-item" type="button">
+                    Remove Assignment
+                </button>
+
+            </div>
+        </details>
     </template>
 
     <!-- JavaScript goes last so the HTML exists before the script runs -->

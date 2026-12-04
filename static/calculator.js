@@ -35,10 +35,12 @@ function itemToPercent(earned, possible)
     {
         return null;
     }
-    if (earned > 0 || possible <= 0 || earned > possible)
+    if (earned < 0 || possible <= 0 || earned > possible)
     {
         return null;
     }
+
+    return (earned / possible) * 100;
 }
 
 // Calculate the simple average of assignment percentages
@@ -67,28 +69,32 @@ function courseGrade(categories)
 
     categories.forEach(category =>
     {
-        // Ignore categories that have no grades yet
-        if (category.average === null)
+        // Ignore categories without grades or valid weights.
+        if (
+            category.average === null ||
+            !Number.isFinite(category.weight) ||
+            category.weight <= 0
+        )
         {
             return;
         }
+
         weightTotal += category.average * category.weight / 100;
         weightGraded += category.weight;
-    }
-    );
-    // Nothing has been graded yet
+    });
+
+    // Nothing has been graded yet.
     if (weightGraded === 0)
     {
-        return{
+        return {
             percent: null,
             weightGraded: 0
         };
     }
 
-    // Divide by the weight that has actually been graded
-    const currentGrade = weightedTotal / (weightGraded / 100);
+    const currentGrade = weightTotal / (weightGraded / 100);
 
-    return{
+    return {
         percent: currentGrade,
         weightGraded: weightGraded
     };
@@ -102,7 +108,7 @@ function percentToGrade(percent)
         return null;
     }
     // Find the first matching grade in our scale
-    const grade = GRADE_SCALE.find(item => percent => item.minPercent);
+    const grade = GRADE_SCALE.find(item => percent >= item.minPercent);
 
     return grade || null;
 }
@@ -126,7 +132,7 @@ function weightedGPA(courses)
 
     if (totalCredits === 0)
     {
-        return nulll
+        return null;
     }
     return totalPoints / totalCredits;
 }
@@ -154,7 +160,7 @@ function cumulativeGPA(priorGPA, priorCredits, termGPA, termCredits)
     const previousPoints = priorGPA * priorCredits;
     const newPoints = termGPA * termCredits;
 
-    return(previousPoints + newPoints) / (prior Credits + termCredits);
+    return(previousPoints + newPoints) / (priorCredits + termCredits);
 
 }
 
@@ -166,71 +172,53 @@ function neededScore(categories, targetPercent)
 
     categories.forEach(category =>
     {
-        if (category.average === null)
+        if (
+            category.average === null ||
+            !Number.isFinite(category.weight) ||
+            category.weight <= 0
+        )
         {
             return;
         }
+
         weightedTotal += category.average * category.weight / 100;
         weightGraded += category.weight;
-    }
-    );
-    
+    });
+
     const remainingWeight = 100 - weightGraded;
 
-    // The student has no remaining course work
+    // All course weight has already been graded.
     if (remainingWeight <= 0)
     {
-        return{
+        return {
             needed: null,
             status: "complete"
         };
     }
-    
-    const needed = (targetPercent - weightedTotal) / (remainingWeight / 100);
+
+    const needed =
+        (targetPercent - weightedTotal) / (remainingWeight / 100);
+
     if (needed <= 0)
     {
-        return{
-            needed: needed,
+        return {
+            needed: 0,
             status: "secured"
         };
     }
+
     if (needed > 100)
     {
-        return{
+        return {
             needed: needed,
             status: "impossible"
         };
     }
-    return{
+
+    return {
         needed: needed,
         status: "possible"
-    }
-}
-
-// WHAT-IF (cumulative).
-// Calculate the term GPA needed to reach cumulative GPA targe
-function neededTermGPA(priorGPA, priorCredits, termCredits, targetGPA) 
-{
-    if (priorCredits < 0 || termCredits <= 0)
-    {
-        return null;
-    }
-    if (priorCredits === 0)
-    {
-        return{
-            needed: target.GPA,
-            impossible: targetGPA > 4.0
-        };
-    }
-    const needed = (
-        targetGPA * (priorCredits + termCredits)
-        - priorGPA * priorCredits) / termCredits;
-    
-    return{
-        needed: needed,
-        impossible: needed > 4.0
     };
-    
 }
 
 // GRADE CAP.
@@ -289,7 +277,7 @@ function readCategory(categoryBlock)
 function readCourse(courseCard) 
 {
     const name = courseCard.querySelector(".course-name").value;
-    const creditsInput = courseCard.querySelector(".course-credts").value;
+    const creditsInput = courseCard.querySelector(".course-credits").value;
     const credits = creditsInput.trim() === "" ? null : parseFloat(creditsInput);
     const completed = courseCard.querySelector(".course-completed").checked;
 
@@ -321,7 +309,7 @@ function addFromTemplate(templateId, parent)
      const newElement = template.content.firstElementChild.cloneNode(true);
 
      // Put the new element inside is parent
-     container.appendChild(newElement);
+     parent.appendChild(newElement);
      
      return newElement;
 }
@@ -348,58 +336,454 @@ function addItem(categoryBlock)
 
 
 // ---------- 5. SHOWING RESULTS ----------
-// These write to the page and contain no math.
-// Round with toFixed(2) HERE, not in the math functions.
-// Show a friendly message for null results, never "NaN".
 
-// Fills .course-percent, .course-weight-graded, .course-letter
-// and each category's .category-average inside one course card.
-function showCourseResults(courseCard, results) {
-    // TODO
+function showCourseResults(courseCard, results) 
+{
+    // Find the result areas inside this course card.
+    const percentOutput = courseCard.querySelector(".course-percent");
+    const weightOutput = courseCard.querySelector(".course-weight-graded");
+    const letterOutput = courseCard.querySelector(".course-letter");
+    const pointsOutput = courseCard.querySelector(".course-gpa-points");
+
+    // Display the average for each category.
+    const categoryBlocks = courseCard.querySelectorAll(".category-block");
+
+    categoryBlocks.forEach(categoryBlock => {
+
+        // Read the category's assignments and calculate its average.
+        const category = readCategory(categoryBlock);
+
+        const averageOutput = categoryBlock.querySelector(".category-average");
+
+        if (category.average === null) 
+        {
+            averageOutput.textContent = "Category average: Not graded yet";
+        } 
+        else 
+        {
+            averageOutput.textContent =
+                "Category average: " + category.average.toFixed(2) + "%";
+        }
+    });
+
+    // If no categories have grades, display a helpful message.
+    if (results.percent === null) 
+    {
+        percentOutput.textContent = "Current grade: No grades entered";
+        weightOutput.textContent = "Graded course weight: 0%";
+        letterOutput.textContent = "Letter grade: Not available";
+        pointsOutput.textContent = "GPA points: Not available";
+        return;
+    }
+
+    // Convert the percentage into a letter grade and GPA points.
+    const grade = percentToGrade(results.percent);
+
+    // Display the course percentage.
+    percentOutput.textContent =
+        "Current grade: " + results.percent.toFixed(2) + "%";
+
+    // Display how much of the course has been graded.
+    weightOutput.textContent =
+        "Graded course weight: " + results.weightGraded.toFixed(2) + "%";
+
+    // Display the letter grade.
+    letterOutput.textContent =
+        "Letter grade: " + grade.letter;
+
+    // Display GPA points.
+    pointsOutput.textContent =
+        "GPA points: " + grade.points.toFixed(2);
 }
 
 // Rebuilds #cumulative-course-summary from every course card
 // (name, percent, letter, points, credits).
-function refreshCumulativeSummary() {
-    // TODO
+function refreshCumulativeSummary() 
+{
+    // Find the area where the course summary will appear.
+    const summary = document.getElementById("cumulative-course-summary");
+
+    // Clear the previous summary before rebuilding it.
+    summary.textContent = "";
+
+    // Find every course card on the page.
+    const courseCards = document.querySelectorAll(".course-card");
+
+    let completedCount = 0;
+
+    courseCards.forEach(courseCard => 
+        {
+
+            // Read the information entered for this course.
+            const course = readCourse(courseCard);
+
+            // Ignore courses that have not been marked completed.
+            if (!course.completed) 
+                {
+                    return;
+                }
+
+            completedCount++;
+
+            // Calculate the course grade.
+            const results = courseGrade(course.categories);
+
+            // Create a paragraph for this course.
+            const courseLine = document.createElement("p");
+
+            // Check whether the course has a grade and valid credits.
+            if (
+            results.percent === null ||
+            !Number.isFinite(course.credits) ||
+            course.credits <= 0) 
+            {
+                courseLine.textContent =
+                course.name + ": Not included (missing grade or credits)";
+            } 
+        else 
+            {
+
+                // Convert the percentage into a letter grade and GPA points.
+                const grade = percentToGrade(results.percent);
+
+                courseLine.textContent =
+                    course.name +
+                    " | " + results.percent.toFixed(2) + "%" +
+                    " | " + grade.letter +
+                    " | " + grade.points.toFixed(2) + " GPA points" +
+                    " | " + course.credits + " credits";
+            }
+
+            // Add the course information to the page.
+            summary.appendChild(courseLine);
+        });
+
+    // Display a message if no courses are marked completed.
+    if (completedCount === 0) 
+    {
+        summary.textContent = "No completed courses yet.";
+    }
 }
 
 // Fills .whatif-result in one course card.
-function showCourseWhatIf(courseCard, result) {
-    // TODO
+function showCourseWhatIf(courseCard, result) 
+{
+    const output = courseCard.querySelector(".whatif-result");
+
+    if (result.status === "complete")
+    {
+        output.textContent =
+            "All course weight has already been graded.";
+    }
+    else if (result.status === "secured")
+    {
+        output.textContent =
+            "You have already secured your target grade!";
+    }
+    else if (result.status === "impossible")
+    {
+        output.textContent =
+            "You would need " + result.needed.toFixed(2) +
+            "% across the remaining coursework. This target is not possible.";
+    }
+    else
+    {
+        output.textContent =
+            "You need an average of " + result.needed.toFixed(2) +
+            "% across the remaining coursework.";
+    }
 }
 
 // Fills #term-gpa-result and #cumulative-gpa-result.
-function showCumulativeResults(termGPA, cumulative) {
-    // TODO
+function showCumulativeResults(termGPA, cumulative) 
+{
+    const termOutput = document.getElementById("term-gpa-result");
+    const cumulativeOutput =
+        document.getElementById("cumulative-gpa-result");
+
+    if (termGPA === null)
+    {
+        termOutput.textContent =
+            "Term GPA: No completed courses with valid grades and credits.";
+    }
+    else
+    {
+        termOutput.textContent =
+            "Term GPA: " + termGPA.toFixed(2);
+    }
+
+    if (cumulative === null)
+    {
+        cumulativeOutput.textContent =
+            "Cumulative GPA: Not available yet.";
+    }
+    else
+    {
+        cumulativeOutput.textContent =
+            "Updated cumulative GPA: " + cumulative.toFixed(2);
+    }
 }
 
 // Fills #cumulative-whatif-result.
-function showCumulativeWhatIf(result) {
-    // TODO
+function showCumulativeWhatIf(result) 
+{
+    const output =
+        document.getElementById("cumulative-whatif-result");
+
+    if (result.needed < 0)
+    {
+        output.textContent =
+            "You have already reached your target cumulative GPA.";
+    }
+    else if (result.impossible)
+    {
+        output.textContent =
+            "You would need a term GPA of " +
+            result.needed.toFixed(2) +
+            ". This is above the maximum of 4.00.";
+    }
+    else
+    {
+        output.textContent =
+            "You need a term GPA of " +
+            result.needed.toFixed(2) +
+            " to reach your target cumulative GPA.";
+    }
 }
 
 
 // ---------- 6. BUTTON ACTIONS ----------
-// Each one: read from the page -> call the math -> show results.
 
-// Input: the .course-card the button is inside.
-function handleCalculateCourse(courseCard) {
-    // TODO: readCourse -> courseGrade -> percentToGrade -> show
-    // Then call refreshCumulativeSummary().
+function handleCalculateCourse(courseCard) 
+{
+    // Read the information entered in this course card
+    const course = readCourse(courseCard);
+    // Calculate the current course grade
+    const results = courseGrade(course.categories);
+    // Display the results on the page
+    showCourseResults(courseCard, results);
+
+    refreshCumulativeSummary();
 }
 
-function handleCourseWhatIf(courseCard) {
-    // TODO
+function handleCourseWhatIf(courseCard) 
+{
+    const course = readCourse(courseCard);
+
+    const targetInput =
+        courseCard.querySelector(".target-percent").value;
+
+    const targetPercent =
+        targetInput.trim() === "" ? null : parseFloat(targetInput);
+
+    const output = courseCard.querySelector(".whatif-result");
+
+    if (
+        targetPercent === null ||
+        !Number.isFinite(targetPercent) ||
+        targetPercent < 0 ||
+        targetPercent > 100
+    )
+    {
+        output.textContent =
+            "Please enter a target percentage between 0 and 100.";
+        return;
+    }
+
+    const result = neededScore(course.categories, targetPercent);
+
+    showCourseWhatIf(courseCard, result);
 }
 
-function handleCalculateCumulative() {
-    // TODO: use the course data from the cards plus #prior-gpa
-    // and #prior-credits
+function handleCalculateCumulative() 
+{
+    const priorGPAInput =
+        document.getElementById("prior-gpa").value;
+
+    const priorCreditsInput =
+        document.getElementById("prior-credits").value;
+
+    const priorCredits =
+        priorCreditsInput.trim() === ""
+            ? 0
+            : parseFloat(priorCreditsInput);
+
+    const priorGPA =
+        priorGPAInput.trim() === ""
+            ? 0
+            : parseFloat(priorGPAInput);
+
+    if (
+        !Number.isFinite(priorCredits) ||
+        priorCredits < 0
+    )
+    {
+        document.getElementById("cumulative-gpa-result").textContent =
+            "Please enter valid prior credits.";
+        return;
+    }
+
+    if (
+        !Number.isFinite(priorGPA) ||
+        priorGPA < 0 ||
+        priorGPA > 4 ||
+        (priorCredits > 0 && priorGPAInput.trim() === "")
+    )
+    {
+        document.getElementById("cumulative-gpa-result").textContent =
+            "Please enter a valid prior GPA between 0 and 4.";
+        return;
+    }
+
+    const courseCards = document.querySelectorAll(".course-card");
+
+    const coursesForGPA = [];
+
+    courseCards.forEach(courseCard =>
+    {
+        const course = readCourse(courseCard);
+
+        // Only completed courses count toward this term's GPA.
+        if (!course.completed)
+        {
+            return;
+        }
+
+        const results = courseGrade(course.categories);
+
+        if (
+            results.percent === null ||
+            !Number.isFinite(course.credits) ||
+            course.credits <= 0
+        )
+        {
+            return;
+        }
+
+        const grade = percentToGrade(results.percent);
+
+        coursesForGPA.push({
+            points: grade.points,
+            credits: course.credits
+        });
+    });
+
+    // Calculate the term GPA.
+    const termGPA = weightedGPA(coursesForGPA);
+
+    // Calculate the total credits completed this term.
+    const termCredits = coursesForGPA.reduce(
+        (total, course) => total + course.credits,
+        0
+    );
+
+    // Combine prior GPA and this term's GPA.
+    const cumulative = cumulativeGPA(
+        priorGPA,
+        priorCredits,
+        termGPA,
+        termCredits
+    );
+
+    refreshCumulativeSummary();
+
+    showCumulativeResults(termGPA, cumulative);
 }
 
-function handleCumulativeWhatIf() {
-    // TODO
+function handleCumulativeWhatIf() 
+{
+    const priorGPAInput =
+        document.getElementById("prior-gpa").value;
+
+    const priorCreditsInput =
+        document.getElementById("prior-credits").value;
+
+    const targetInput =
+        document.getElementById("target-cumulative-gpa").value;
+
+    const priorCredits =
+        priorCreditsInput.trim() === ""
+            ? 0
+            : parseFloat(priorCreditsInput);
+
+    const priorGPA =
+        priorGPAInput.trim() === ""
+            ? 0
+            : parseFloat(priorGPAInput);
+
+    const targetGPA =
+        targetInput.trim() === ""
+            ? null
+            : parseFloat(targetInput);
+
+    const output =
+        document.getElementById("cumulative-whatif-result");
+
+    if (
+        !Number.isFinite(priorCredits) ||
+        priorCredits < 0
+    )
+    {
+        output.textContent = "Please enter valid prior credits.";
+        return;
+    }
+
+    if (
+        !Number.isFinite(priorGPA) ||
+        priorGPA < 0 ||
+        priorGPA > 4 ||
+        (priorCredits > 0 && priorGPAInput.trim() === "")
+    )
+    {
+        output.textContent = "Please enter a valid prior GPA between 0 and 4.";
+        return;
+    }
+
+    if (
+        targetGPA === null ||
+        !Number.isFinite(targetGPA) ||
+        targetGPA < 0 ||
+        targetGPA > 4
+    )
+    {
+        output.textContent =
+            "Please enter a target GPA between 0 and 4.";
+        return;
+    }
+
+    // Count all valid course credits entered for this term.
+    const courseCards = document.querySelectorAll(".course-card");
+
+    let termCredits = 0;
+
+    courseCards.forEach(courseCard =>
+    {
+        const course = readCourse(courseCard);
+
+        if (
+            Number.isFinite(course.credits) &&
+            course.credits > 0
+        )
+        {
+            termCredits += course.credits;
+        }
+    });
+
+    if (termCredits === 0)
+    {
+        output.textContent =
+            "Please enter course credits before calculating your target GPA.";
+        return;
+    }
+
+    const result = neededTermGPA(
+        priorGPA,
+        priorCredits,
+        termCredits,
+        targetGPA
+    );
+
+    showCumulativeWhatIf(result);
 }
 
 
@@ -407,6 +791,8 @@ function handleCumulativeWhatIf() {
 function handleCourseListClick(event) 
 {
     const target = event.target;
+    const calculateCourseButton = target.closest(".calculate-course");
+    const calculateWhatIfButton = target.closest(".calculate-whatif");
 
     // Find out which button was clicked.
     const addCategoryButton = target.closest(".add-category");
@@ -414,6 +800,24 @@ function handleCourseListClick(event)
     const removeCourseButton = target.closest(".remove-course");
     const removeCategoryButton = target.closest(".remove-category");
     const removeItemButton = target.closest(".remove-item");
+
+    // Calculate the grade for the selected course
+    if (calculateCourseButton)
+    {
+        const courseCard = calculateCourseButton.closest(".course-card");
+        handleCalculateCourse(courseCard);
+        return;
+    }
+
+    // Calculate the what-if grade for this course.
+    if (calculateWhatIfButton)
+    {
+        const courseCard =
+            calculateWhatIfButton.closest(".course-card");
+
+        handleCourseWhatIf(courseCard);
+        return;
+    }
 
     // Add a category to the correct course.
     if (addCategoryButton) 
@@ -423,10 +827,19 @@ function handleCourseListClick(event)
         return;
         }
 
+    // Add an assignment to the correct category
+    if (addItemButton) 
+    {
+        const categoryBlock = addItemButton.closest(".category-block");
+        addItem(categoryBlock);
+        return;
+    }
+
     // Remove a course
     if (removeCourseButton)
     {
         removeCourseButton.closest(".course-card").remove();
+        refreshCumulativeSummary();
         return;
     }
 
@@ -434,6 +847,7 @@ function handleCourseListClick(event)
     if (removeCategoryButton)
     {
         removeCategoryButton.closest(".category-block").remove();
+        refreshCumulativeSummary();
         return;
     }
 
@@ -441,11 +855,13 @@ function handleCourseListClick(event)
     if (removeItemButton)
     {
         removeItemButton.closest(".item-row").remove();
+        refreshCumulativeSummary();
+        return;
+
     }
 }
 
-// Optional: a listener on "input" events to update each item's
-// .item-percent live as the user types.
+
 function handleItemInput(event) {
 
     // Only respond to changes in the two points inputs.
@@ -484,16 +900,47 @@ function handleItemInput(event) {
 function init() 
 {
     const courseList = document.getElementById("course-list");
-    const addCourseButton = document.getElementById("add-course");
-    
+
+    const addCourseButton =
+        document.getElementById("add-course");
+
+    const calculateCumulativeButton =
+        document.getElementById("calculate-cumulative-gpa");
+
+    const calculateNeededButton =
+        document.getElementById("calculate-needed-gpa");
+
+    // Update assignment percentages while typing.
     courseList.addEventListener("input", handleItemInput);
-    // Listen for clicks on the Add Course button.
+
+    // Update the cumulative summary when a course is checked or unchecked.
+    courseList.addEventListener("change", event =>
+    {
+        if (event.target.classList.contains("course-completed"))
+        {
+            refreshCumulativeSummary();
+        }
+    });
+
+    // Add a course.
     addCourseButton.addEventListener("click", addCourse);
 
-    // Listen for clicks on buttons inside course cards.
+    // Handle buttons inside course cards.
     courseList.addEventListener("click", handleCourseListClick);
 
-    // Display one course when the calculator first opens.
+    // Calculate term and cumulative GPA.
+    calculateCumulativeButton.addEventListener(
+        "click",
+        handleCalculateCumulative
+    );
+
+    // Calculate the term GPA needed for a target cumulative GPA.
+    calculateNeededButton.addEventListener(
+        "click",
+        handleCumulativeWhatIf
+    );
+
+    // Display one course card when the calculator opens.
     addCourse();
 }
 
