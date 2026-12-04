@@ -1,17 +1,18 @@
-// ============================================================
-// calculator.js
-// Order of the file: constants -> pure math -> reading the page
-// -> showing results -> event handling -> startup
-// ============================================================
-
-
 // ---------- 1. CONSTANTS (change numbers here, nowhere else) ----------
 
-// TODO: percentage-to-letter table. An array of objects, highest first,
-// each with { minPercent, letter, points }.
-// Decide your default cutoffs and label them as estimates on the page.
 const GRADE_SCALE = [
-    {minPercent: 93, letter: "A", points: 4.0}
+    { minPercent: 93, letter: "A", points: 4.0 },
+    { minPercent: 90, letter: "A-", points: 3.7 },
+    { minPercent: 87, letter: "B+", points: 3.3 },
+    { minPercent: 83, letter: "B", points: 3.0 },
+    { minPercent: 80, letter: "B-", points: 2.7 },
+    { minPercent: 77, letter: "C+", points: 2.3 },
+    { minPercent: 73, letter: "C", points: 2.0 },
+    { minPercent: 70, letter: "C-", points: 1.7 },
+    { minPercent: 67, letter: "D+", points: 1.3 },
+    { minPercent: 63, letter: "D", points: 1.0 },
+    { minPercent: 60, letter: "D-", points: 0.7 },
+    { minPercent: 0, letter: "F", points: 0.0 }
 ];
 
 // TODO: grade cap numbers from the official Harvard policy you
@@ -22,62 +23,214 @@ const GRADE_CAP = {
 
 
 // ---------- 2. PURE MATH (never touches the page) ----------
-// Each function takes plain values and returns plain values.
-// Test every one in the browser console before wiring it up.
-
-// Input: earned, possible (numbers). Output: percentage, or null
-// if possible is 0 or either value is missing/invalid.
-function itemToPercent(earned, possible) {
-    // TODO
+// Convert one assignment into a percentage
+function itemToPercent(earned, possible) 
+// makes sure both values are valid
+{
+    if (earned === null || possible === null)
+    {
+        return null;
+    }
+    if (!Number.isFinite(earned) || !Number.isFinite(possible))
+    {
+        return null;
+    }
+    if (earned > 0 || possible <= 0 || earned > possible)
+    {
+        return null;
+    }
 }
 
-// Input: array of item percentages (nulls = ungraded, skip them).
-// Output: average percentage, or null if nothing is graded.
-// Decide: average of percentages (your spec) vs. total points.
-function categoryAverage(item) {
-    // TODO
+// Calculate the simple average of assignment percentages
+function categoryAverage(itemPercents) 
+{
+    // Remove assignments that have not been graded
+    const gradedItems = itemPercents.filter(percent => percent !== null);
+
+    // No graded assignments means no average yet
+    if (gradedItems.length === 0)
+    {
+        return null;
+    }
+    // Add all percentages together
+    const total = gradedItems.reduce((sum, percent) => sum + percent, 0);
+
+    // Divide by the number of graded assignments
+    return total / gradedItems.length;
 }
 
-// Input: array of { average, weight } (one per category).
-// Skip categories whose average is null.
-// Output: { percent, weightGraded } where percent is divided by
-// the weight actually graded, or percent: null if weightGraded is 0.
-function courseGrade(categories) {
-    // TODO
+// Calculate a course grade using completed categories only
+function courseGrade(categories) 
+{
+    let weightTotal = 0;
+    let weightGraded = 0;
+
+    categories.forEach(category =>
+    {
+        // Ignore categories that have no grades yet
+        if (category.average === null)
+        {
+            return;
+        }
+        weightTotal += category.average * category.weight / 100;
+        weightGraded += category.weight;
+    }
+    );
+    // Nothing has been graded yet
+    if (weightGraded === 0)
+    {
+        return{
+            percent: null,
+            weightGraded: 0
+        };
+    }
+
+    // Divide by the weight that has actually been graded
+    const currentGrade = weightedTotal / (weightGraded / 100);
+
+    return{
+        percent: currentGrade,
+        weightGraded: weightGraded
+    };
 }
 
-// Input: a percentage. Output: { letter, points } from GRADE_SCALE.
-function percentToGrade(percent) {
-    // TODO
+// Convert a course percentage into a letter grade and GPA points
+function percentToGrade(percent) 
+{
+    if (percent === null || !Number.isFinite(percent))
+    {
+        return null;
+    }
+    // Find the first matching grade in our scale
+    const grade = GRADE_SCALE.find(item => percent => item.minPercent);
+
+    return grade || null;
 }
 
-// Input: array of { points, credits } (one per course).
-// Output: weighted GPA, or null if total credits is 0.
-function weightedGPA(courses) {
-    // TODO
+// Calculate GPA weighted by course credits
+function weightedGPA(courses) 
+{
+    let totalPoints = 0;
+    let totalCredits = 0;
+
+    courses.forEach(course =>
+    {
+        if (course.points === null || course.credits <= 0)
+        {
+            return;
+        }
+        totalPoints += course.points * course.credits;
+        totalCredits += course.credits;
+    }
+    );
+
+    if (totalCredits === 0)
+    {
+        return nulll
+    }
+    return totalPoints / totalCredits;
 }
 
-// Input: priorGPA, priorCredits, termGPA, termCredits.
-// Output: new cumulative GPA. Handle priorCredits of 0.
-function cumulativeGPA(priorGPA, priorCredits, termGPA, termCredits) {
-    // TODO
+// Calculate student's updated cumulative GPA
+function cumulativeGPA(priorGPA, priorCredits, termGPA, termCredits) 
+{
+    if (priorCredits < 0 || termCredits < 0)
+    {
+        return null;
+    }
+
+    // if student has no prior credits their cumulative GPA is their term GPA
+    if (priorCredits === 0)
+    {
+        return termGPA;
+    }
+
+    // if no new credits were completed, keep previous GPA
+    if (termCredits === 0)
+    {
+        return priorGPA;
+    }
+
+    const previousPoints = priorGPA * priorCredits;
+    const newPoints = termGPA * termCredits;
+
+    return(previousPoints + newPoints) / (prior Credits + termCredits);
+
 }
 
-// WHAT-IF (course).
-// Input: categories (same shape as courseGrade), targetPercent.
-// Output: the average the user needs on the remaining weight.
-// Also decide how to report "impossible" (needed > 100) and
-// "already secured" (needed <= 0). A small object like
-// { needed, status } works well.
-function neededScore(categories, targetPercent) {
-    // TODO
+// Calculate What-if score or target score
+function neededScore(categories, targetPercent) 
+{
+    let weightedTotal = 0;
+    let weightGraded = 0;
+
+    categories.forEach(category =>
+    {
+        if (category.average === null)
+        {
+            return;
+        }
+        weightedTotal += category.average * category.weight / 100;
+        weightGraded += category.weight;
+    }
+    );
+    
+    const remainingWeight = 100 - weightGraded;
+
+    // The student has no remaining course work
+    if (remainingWeight <= 0)
+    {
+        return{
+            needed: null,
+            status: "complete"
+        };
+    }
+    
+    const needed = (targetPercent - weightedTotal) / (remainingWeight / 100);
+    if (needed <= 0)
+    {
+        return{
+            needed: needed,
+            status: "secured"
+        };
+    }
+    if (needed > 100)
+    {
+        return{
+            needed: needed,
+            status: "impossible"
+        };
+    }
+    return{
+        needed: needed,
+        status: "possible"
+    }
 }
 
 // WHAT-IF (cumulative).
-// Input: priorGPA, priorCredits, termCredits, targetGPA.
-// Output: term GPA needed, plus a flag if it is above 4.0.
-function neededTermGPA(priorGPA, priorCredits, termCredits, targetGPA) {
-    // TODO
+// Calculate the term GPA needed to reach cumulative GPA targe
+function neededTermGPA(priorGPA, priorCredits, termCredits, targetGPA) 
+{
+    if (priorCredits < 0 || termCredits <= 0)
+    {
+        return null;
+    }
+    if (priorCredits === 0)
+    {
+        return{
+            needed: target.GPA,
+            impossible: targetGPA > 4.0
+        };
+    }
+    const needed = (
+        targetGPA * (priorCredits + termCredits)
+        - priorGPA * priorCredits) / termCredits;
+    
+    return{
+        needed: needed,
+        impossible: needed > 4.0
+    };
+    
 }
 
 // GRADE CAP.
@@ -89,50 +242,108 @@ function maxAGrades(classSize) {
 
 
 // ---------- 3. READING THE PAGE ----------
-// These take one element (a card, block, or row) and read inputs
-// INSIDE it, using element.querySelector(".some-class").
-// Remember: .value is text. Convert with parseFloat and
-// treat blank/NaN as "not entered" (null).
 
-// Input: an .item-row. Output: { earned, possible } (numbers or null).
-function readItem(itemRow) {
-    // TODO
+// Read one assignment
+function readItem(itemRow) 
+{
+    const earnedInput = itemRow.querySelector(".item-earned").value;
+    const possibleInput = itemRow.querySelector(".item-possible").value;
+
+    // Blank inputs should be treated as missing
+    const earned = earnedInput.trim() === "" ? null : parseFloat(earnedInput);
+    const possible = possibleInput.trim() === "" ? null : parseFloat(possibleInput);
+    return{
+        earned: earned,
+        possible: possible
+    };
 }
 
-// Input: a .category-block. Output: { name, weight, itemPercents }
-// (use readItem and itemToPercent for each row inside).
-function readCategory(categoryBlock) {
-    // TODO
+// Read one category and all its assignments
+function readCategory(categoryBlock) 
+{
+    const name = categoryBlock.querySelector(".category-name").value;
+    const weightInput = categoryBlock.querySelector(".category-weight").value;
+    const weight = weightInput.trim() === "" ? null : parseFloat(weightInput);
+
+    // Find every assignment inside this category
+    const itemRows = categoryBlock.querySelectorAll(".item-row");
+    // Read each assignment
+    const items = Array.from(itemRows).map(itemRow =>
+    {
+        const item = readItem(itemRow);
+        return itemToPercent(item.earned, item.possible);
+    }
+    );
+
+    // Calculate the category average
+    const average = categoryAverage(items);
+    return{
+        name: name,
+        weight: weight,
+        average: average,
+        itemPercents: items
+    };
 }
 
-// Input: a .course-card. Output: { name, credits, categories }.
-function readCourse(courseCard) {
-    // TODO
+// Read one course and its categories
+function readCourse(courseCard) 
+{
+    const name = courseCard.querySelector(".course-name").value;
+    const creditsInput = courseCard.querySelector(".course-credts").value;
+    const credits = creditsInput.trim() === "" ? null : parseFloat(creditsInput);
+    const completed = courseCard.querySelector(".course-completed").checked;
+
+    // Find every category in this course
+    const categoryBlocks = courseCard.querySelectorAll(".category-block");
+
+    // Read each category
+     const categories = Array.from(categoryBlocks).map(categoryBlock =>
+     {
+        return readCategory(categoryBlock);
+     }
+    );
+    return{
+        name: name,
+        credits: credits,
+        completed: completed,
+        categories: categories
+    };
 }
 
 
 // ---------- 4. ADDING AND REMOVING PIECES ----------
 
-// Input: the id of a <template> and a parent element to add into.
-// Output: the new element, so you can fill or focus it.
-// Look up: template.content.cloneNode(true). The result is a
-// fragment, so grab the element from it before appending.
-function addFromTemplate(templateId, parent) {
-    // TODO
+function addFromTemplate(templateId, parent) 
+{
+    const template = document.getElementById(templateId);
+
+    // Make a copy of the template's main element
+     const newElement = template.content.firstElementChild.cloneNode(true);
+
+     // Put the new element inside is parent
+     container.appendChild(newElement);
+     
+     return newElement;
 }
 
-// Decide: should a new course start with one category and one
-// item already in it? Write helpers if so.
-function addCourse() {
-    // TODO
+
+function addCourse() 
+{
+    const courseList = document.getElementById("course-list");
+    return addFromTemplate("course-template", courseList);
 }
 
-function addCategory(courseCard) {
-    // TODO
+
+function addCategory(courseCard) 
+{
+    const categoryList = courseCard.querySelector(".category-list");
+    return addFromTemplate("category-template", categoryList);
 }
 
-function addItem(categoryBlock) {
-    // TODO
+function addItem(categoryBlock) 
+{
+    const itemList = categoryBlock.querySelector(".item-list");
+    return addFromTemplate("item-template", itemList);
 }
 
 
@@ -193,31 +404,97 @@ function handleCumulativeWhatIf() {
 
 
 // ---------- 7. EVENT DELEGATION ----------
-// ONE click listener on a stable parent (#courses-section or
-// #course-list). Inside it, check which button was clicked with
-// event.target.closest(".add-item") and so on, then find the
-// card or block that button belongs to with .closest(...).
-// Do this for: add-category, add-item, remove-item,
-// remove-category, remove-course, calculate-course,
-// calculate-whatif.
-function handleCourseListClick(event) {
-    // TODO
+function handleCourseListClick(event) 
+{
+    const target = event.target;
+
+    // Find out which button was clicked.
+    const addCategoryButton = target.closest(".add-category");
+    const addItemButton = target.closest(".add-item");
+    const removeCourseButton = target.closest(".remove-course");
+    const removeCategoryButton = target.closest(".remove-category");
+    const removeItemButton = target.closest(".remove-item");
+
+    // Add a category to the correct course.
+    if (addCategoryButton) 
+        {
+        const courseCard = addCategoryButton.closest(".course-card");
+        addCategory(courseCard);
+        return;
+        }
+
+    // Remove a course
+    if (removeCourseButton)
+    {
+        removeCourseButton.closest(".course-card").remove();
+        return;
+    }
+
+    // Remove a category
+    if (removeCategoryButton)
+    {
+        removeCategoryButton.closest(".category-block").remove();
+        return;
+    }
+
+    // Remove an assignment
+    if (removeItemButton)
+    {
+        removeItemButton.closest(".item-row").remove();
+    }
 }
 
 // Optional: a listener on "input" events to update each item's
 // .item-percent live as the user types.
 function handleItemInput(event) {
-    // TODO
+
+    // Only respond to changes in the two points inputs.
+    if (
+        !event.target.classList.contains("item-earned") &&
+        !event.target.classList.contains("item-possible")
+    ) 
+    {
+        return;
+    }
+
+    // Find the assignment row containing the changed input.
+    const itemRow = event.target.closest(".item-row");
+
+    // Read the student's points.
+    const item = readItem(itemRow);
+     // Calculate the percentage.
+    const percent = itemToPercent(item.earned, item.possible);
+
+    // Find where the percentage should appear.
+    const result = itemRow.querySelector(".item-percent");
+
+    // Display the result.
+    if (percent === null) 
+        {
+        result.textContent = "";
+        } 
+    else 
+        {
+        result.textContent = percent.toFixed(2) + "%";
+        }
 }
 
 
 // ---------- 8. STARTUP ----------
-// Attach the listeners that live on elements that already exist
-// in the HTML: the Add course button, the cumulative buttons,
-// the grade cap button, and the delegated listener from section 7.
-// Then add one starting course so the page is not empty.
-function init() {
-    // TODO
+function init() 
+{
+    const courseList = document.getElementById("course-list");
+    const addCourseButton = document.getElementById("add-course");
+    
+    courseList.addEventListener("input", handleItemInput);
+    // Listen for clicks on the Add Course button.
+    addCourseButton.addEventListener("click", addCourse);
+
+    // Listen for clicks on buttons inside course cards.
+    courseList.addEventListener("click", handleCourseListClick);
+
+    // Display one course when the calculator first opens.
+    addCourse();
 }
 
 init();
