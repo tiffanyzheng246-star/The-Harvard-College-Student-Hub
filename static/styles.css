@@ -104,7 +104,6 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .ev-cancel-edit:hover { background: var(--light); }
 
 /* Smart Schedule button sits above .ev-page, so it is not scoped to it */
-.ev-smart-btn { display: inline-block; width: auto; margin: 18px 28px 0; }
 
 .ev-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--paper); }
 .ev-seg button { padding: 5px 18px; border: 0; border-radius: var(--r-pill); background: none; color: var(--mute); font: 700 16px var(--font-hand); cursor: pointer; }
@@ -245,50 +244,400 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .ev-modal-actions { display: flex; gap: 10px; margin-top: 16px; }
 .ev-modal-actions .ev-btn { margin-top: 0; }
 
-/* ---------- 12. Smart scheduler ----------
-   Class names come from events.js. Wrap the scheduler template's content in
-   <div class="ss-page"> so the inputs and buttons above pick up the theme. */
-.ss-page { max-width: 1180px; margin: 24px auto; padding: 36px 28px 42px; border-radius: 28px; background: var(--paper); }
-.ss-page h1 { margin: 0 0 8px; font: 700 60px/.95 var(--font-title); letter-spacing: .02em; text-transform: uppercase; }
-.ss-page h2 { margin: 0 0 12px; font: 700 26px var(--font-hand); }
-.ss-page form, .ss-page #ssResult > section { padding: 26px; border-radius: var(--r-box); background: var(--rose); }
-.ss-page label { font-weight: 700; font-size: 13px; color: #5a5047; }
+/* ---------- 12. Smart Scheduler ---------- */
 
-.ss-task { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding: 12px 16px; border-radius: 18px; background: var(--paper); }
-.ss-task small { display: block; color: var(--mute); }
-.ss-task-hours { display: flex; align-items: center; gap: 6px; flex: none; }
-.ss-task-hours .ss-estimate { width: 80px; padding: 6px 10px; }
-.ss-empty { padding: 14px 0; color: var(--mute); text-align: center; }
+/* Page layout */
 
-#ssCalendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
-.ss-day { padding: 16px; border-radius: 26px; background: var(--light); }
-.ss-day:nth-child(3n+1) { background: var(--taupe); }
-.ss-day:nth-child(3n+2) { background: var(--rose); }
-.ss-day-header { margin-bottom: 10px; }
-.ss-day-header h3 { display: inline-block; margin: 0 0 2px; padding: 0 14px; border-radius: var(--r-pill); background: var(--paper); font: 700 18px var(--font-hand); }
-.ss-day-header small { display: block; color: #5a5047; }
-.ss-block { margin-top: 6px; padding: 8px 12px; border-radius: 14px; background: var(--paper); font-size: 13px; }
-.ss-block strong { display: block; }
-.ss-block small { display: block; color: var(--mute); }
-.ss-study    { background: var(--sage-bg); border-left: 4px solid var(--sage); }
-.ss-deadline { background: #fbe3df; border-left: 4px solid var(--pink-dk); }
+.ss-page {
+    max-width: 1180px;
+    margin: 24px auto;
+    padding: 36px 28px 42px;
+    border-radius: 28px;
+    background: var(--paper);
+}
+
+.ss-page .ev-rec-eyebrow {
+    margin-bottom: 12px;
+}
+
+.ss-back {
+    display: inline-block;
+    margin-bottom: 24px;
+    padding: 7px 18px;
+    border-radius: var(--r-pill);
+    background: var(--light);
+    color: var(--sage-dk);
+    font: 700 17px var(--font-hand);
+    text-decoration: none;
+}
+
+.ss-back:hover {
+    background: var(--sage-bg);
+}
+
+/* Settings and workload panels */
+
+.ss-panel {
+    padding: 26px;
+    margin-bottom: 20px;
+    border-radius: var(--r-box);
+    background: var(--rose);
+}
+
+.ss-panel:nth-child(2) {
+    background: var(--taupe);
+}
+
+.ss-panel .ev-h {
+    margin-bottom: 20px;
+}
+
+.ss-subtitle {
+    color: var(--mute);
+    font-size: 14px;
+    margin-bottom: 18px;
+}
+
+/* Settings fields */
+
+.ss-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.ss-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: var(--mute);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ss-field input,
+.ss-field select {
+    min-width: 0;
+}
+
+/* Checkbox options */
+
+.ss-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    margin-top: 24px;
+}
+
+.ss-options label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ss-page input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--sage-dk);
+    cursor: pointer;
+}
+
+/* Workload estimates */
+
+.ss-task {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    border-radius: 18px;
+    background: var(--paper);
+}
+
+.ss-task small {
+    display: block;
+    margin-top: 4px;
+    color: var(--mute);
+}
+
+.ss-task-hours {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    font-size: 13px;
+}
+
+.ss-task input {
+    width: 85px;
+    padding: 8px 10px;
+}
+
+.ss-empty {
+    padding: 18px 0;
+    color: var(--mute);
+    text-align: center;
+    font-style: italic;
+}
+
+/* Generate button */
+
+.ss-btn {
+    padding: 14px 22px;
+    margin-top: 20px;
+    font-size: 22px;
+}
+
+#ssError {
+    color: var(--pink-dk);
+    margin-top: 12px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+/* Generated results */
+
+#ssResult {
+    margin-top: 32px;
+    padding: 26px;
+    border-radius: var(--r-box);
+    background: var(--light);
+}
+
+/* Summary statistics */
+
+.ss-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 20px 0;
+}
+
+.ss-stat {
+    padding: 20px;
+    border-radius: 24px;
+}
+
+.ss-stat:nth-child(1) {
+    background: var(--sand);
+}
+
+.ss-stat:nth-child(2) {
+    background: var(--sage-bg);
+}
+
+.ss-stat:nth-child(3) {
+    background: var(--rose);
+}
+
+.ss-stat span {
+    color: var(--mute);
+    font: 700 18px var(--font-hand);
+}
+
+.ss-stat strong {
+    display: block;
+    margin-top: 4px;
+    color: var(--sage-dk);
+    font: 700 44px var(--font-title);
+}
+
+/* Weekly calendar */
+
+#ssCalendar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.ss-day {
+    min-width: 0;
+    min-height: 220px;
+    padding: 16px;
+    border-radius: 24px;
+    background: var(--sand);
+}
+
+.ss-day:nth-child(3n+1) {
+    background: var(--taupe);
+}
+
+.ss-day:nth-child(3n+2) {
+    background: var(--rose);
+}
+
+.ss-day-header {
+    margin-bottom: 14px;
+}
+
+.ss-day-header h3 {
+    display: inline-block;
+    padding: 3px 14px;
+    margin: 0 0 5px;
+    border-radius: var(--r-pill);
+    background: var(--paper);
+    font: 700 21px var(--font-hand);
+}
+
+.ss-day-header small {
+    display: block;
+    color: var(--mute);
+    font-size: 12px;
+}
+
+/* Schedule blocks */
+
+.ss-block {
+    padding: 10px 12px;
+    margin-top: 8px;
+    border-radius: 14px;
+    background: var(--paper);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.ss-block strong {
+    display: block;
+    font-weight: 700;
+}
+
+.ss-block small {
+    display: block;
+    margin-top: 4px;
+    color: var(--mute);
+    font-size: 11px;
+}
+
+/* Schedule categories */
+
+.ss-event {
+    background: var(--paper);
+    border-left: 4px solid var(--taupe);
+    color: var(--ink);
+}
+
+.ss-study {
+    background: var(--sage-bg);
+    border-left: 4px solid var(--sage);
+    color: var(--sage-dk);
+}
+
+.ss-break {
+    background: #f3e6c8;
+    border-left: 4px solid var(--amber);
+    color: #7a5a1a;
+}
+
+.ss-meal {
+    background: #e4e9f0;
+    border-left: 4px solid #8196ad;
+    color: #3d5a80;
+}
+
+.ss-deadline {
+    background: #fbe3df;
+    border-left: 4px solid var(--pink-dk);
+    color: var(--pink-dk);
+}
+
+.ss-course {
+    background: #e8e0ef;
+    border-left: 4px solid #a28ab8;
+    color: #66517d;
+}
+
+/* Calendar legend */
+
+.ss-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 18px 0 22px;
+}
+
+.ss-legend span {
+    padding: 5px 14px;
+    border-radius: var(--r-pill);
+    font: 700 15px var(--font-hand);
+}
 
 /* ---------- 13. Mobile ---------- */
+
+@media (max-width: 1000px) {
+    #ssCalendar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 860px) {
-  .ev-grid { grid-template-columns: minmax(0, 1fr); }
+    .ev-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
+
 @media (max-width: 700px) {
-  #recommendations { grid-template-columns: 1fr; }
+    #recommendations {
+        grid-template-columns: 1fr;
+    }
+
+    .ss-fields,
+    #ssCalendar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
+
 @media (max-width: 560px) {
-  .ev-page, .ss-page { padding: 22px 14px; }
-  .ev-hero h1 { font-size: 46px; }
-  .ev-card { padding: 18px; border-radius: 24px; }
-  .ev-day { min-height: 58px; }
-  .ev-pill { height: 6px; padding: 0; font-size: 0; }
-  .ev-smart-btn { margin: 14px 14px 0; }
+    .ev-page,
+    .ss-page {
+        padding: 22px 14px;
+    }
+
+    .ev-hero h1 {
+        font-size: 46px;
+    }
+
+    .ev-card,
+    .ss-panel,
+    #ssResult {
+        padding: 18px;
+        border-radius: 24px;
+    }
+
+    .ev-day {
+        min-height: 58px;
+    }
+
+    .ev-pill {
+        height: 6px;
+        padding: 0;
+        font-size: 0;
+    }
+
+    .ss-fields,
+    .ss-stats,
+    #ssCalendar {
+        grid-template-columns: 1fr;
+    }
+
+    .ss-options {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .ss-task {
+        flex-wrap: wrap;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { scroll-behavior: auto !important; transition: none !important; }
+    * {
+        scroll-behavior: auto !important;
+        transition: none !important;
+    }
 }
