@@ -1,1 +1,517 @@
 
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Smart Scheduler</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #f6f5f3;
+            color: #252525;
+            font-family: Arial, sans-serif;
+        }
+
+        .ss-nav {
+            background: #a51c30;
+            color: white;
+            padding: 20px 5%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .ss-nav a {
+            color: white;
+            text-decoration: none;
+            margin-left: 20px;
+            font-size: 14px;
+        }
+
+        .ss-brand {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .ss-main {
+            max-width: 1450px;
+            margin: auto;
+            padding: 35px 25px;
+        }
+
+        .ss-eyebrow {
+            color: #a51c30;
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        h1 {
+            font-size: 36px;
+            margin: 10px 0;
+        }
+
+        .ss-subtitle {
+            color: #777;
+            line-height: 1.6;
+        }
+
+        .ss-panel {
+            background: white;
+            border: 1px solid #e5e5e5;
+            border-radius: 14px;
+            padding: 24px;
+            margin: 24px 0;
+        }
+
+        .ss-panel h2 {
+            font-size: 20px;
+            margin-top: 0;
+        }
+
+        .ss-fields {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .ss-field {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        input, select {
+            font: inherit;
+            border: 1px solid #ddd;
+            border-radius: 7px;
+            padding: 11px;
+            background: white;
+            color: #252525;
+            min-width: 0;
+        }
+
+        .ss-options {
+            display: flex;
+            gap: 24px;
+            flex-wrap: wrap;
+            margin-top: 24px;
+            font-size: 14px;
+        }
+
+        .ss-button {
+            border: none;
+            border-radius: 8px;
+            padding: 13px 22px;
+            background: #a51c30;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .ss-button:hover {
+            background: #801526;
+        }
+
+        .ss-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .ss-task {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding: 14px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .ss-task:last-child {
+            border-bottom: none;
+        }
+
+        .ss-task small {
+            color: #777;
+            display: block;
+            margin-top: 5px;
+        }
+
+        .ss-task input {
+            width: 85px;
+        }
+
+        .ss-task-hours {
+            white-space: nowrap;
+            font-size: 12px;
+        }
+
+        .ss-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .ss-stat {
+            background: white;
+            border: 1px solid #e5e5e5;
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .ss-stat span {
+            color: #777;
+            font-size: 13px;
+        }
+
+        .ss-stat strong {
+            display: block;
+            margin-top: 8px;
+            font-size: 30px;
+            color: #a51c30;
+        }
+
+        .ss-week {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(150px, 1fr));
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 12px;
+        }
+
+        .ss-day {
+            background: white;
+            border: 1px solid #e5e5e5;
+            border-radius: 10px;
+            padding: 12px;
+            min-height: 300px;
+        }
+
+        .ss-day-header {
+            padding-bottom: 12px;
+            border-bottom: 1px solid #eee;
+            margin-bottom: 12px;
+        }
+
+        .ss-day-header h3 {
+            font-size: 16px;
+            margin: 0 0 6px;
+        }
+
+        .ss-day-header small {
+            font-size: 11px;
+            color: #777;
+        }
+
+        .ss-block {
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            border-left: 4px solid;
+            overflow-wrap: anywhere;
+        }
+
+        .ss-block strong {
+            display: block;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .ss-block small {
+            display: block;
+            font-size: 10px;
+            margin-top: 5px;
+        }
+
+        .ss-event {
+            background: #f8e9ec;
+            border-color: #a51c30;
+            color: #801526;
+        }
+
+        .ss-study {
+            background: #e8f0fd;
+            border-color: #3976c5;
+            color: #24579a;
+        }
+
+        .ss-break {
+            background: #f0f0f0;
+            border-color: #aaa;
+            color: #666;
+        }
+
+        .ss-meal {
+            background: #e9f4ed;
+            border-color: #39855b;
+            color: #276343;
+        }
+
+        .ss-deadline {
+            background: #fff2dc;
+            border-color: #d97706;
+            color: #985600;
+        }
+
+        .ss-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            font-size: 12px;
+            margin: 18px 0;
+        }
+
+        .ss-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            margin-right: 5px;
+        }
+
+        .ss-empty {
+            color: #999;
+            font-size: 13px;
+            padding: 10px 0;
+        }
+
+        #ssError {
+            color: #a51c30;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 700px) {
+
+            .ss-fields {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .ss-stats {
+                grid-template-columns: 1fr;
+            }
+
+            .ss-main {
+                padding: 20px 12px;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <nav class="ss-nav">
+
+        <div class="ss-brand">Student Dashboard</div>
+
+        <div>
+            <a href="/events">Events & Clubs</a>
+            <a href="/calculator">Grade Calculator</a>
+            <a href="/smart-scheduler">Smart Scheduler</a>
+        </div>
+
+    </nav>
+
+    <main class="ss-main">
+
+        <div class="ss-eyebrow">
+            PLAN SMARTER
+        </div>
+
+        <h1>Smart Scheduler</h1>
+
+        <p class="ss-subtitle">
+            Create a personalized weekly study schedule
+            around your existing commitments.
+        </p>
+
+        <form id="ssForm">
+
+            <section class="ss-panel">
+
+                <h2>1. Customize your week</h2>
+
+                <div class="ss-fields">
+
+                    <label class="ss-field">
+                        Select any date in your week
+                        <input type="date" id="ssWeek" required>
+                    </label>
+
+                    <label class="ss-field">
+                        Earliest working time
+                        <input type="time" id="ssEarliest"
+                               value="08:00" required>
+                    </label>
+
+                    <label class="ss-field">
+                        Latest working time
+                        <input type="time" id="ssLatest"
+                               value="22:00" required>
+                    </label>
+
+                    <label class="ss-field">
+                        Study session duration
+
+                        <select id="ssSession">
+                            <option value="30">30 minutes</option>
+                            <option value="45">45 minutes</option>
+                            <option value="60" selected>60 minutes</option>
+                            <option value="90">90 minutes</option>
+                            <option value="120">120 minutes</option>
+                        </select>
+
+                    </label>
+
+                    <label class="ss-field">
+                        Break between sessions
+
+                        <select id="ssBreak">
+                            <option value="0">No break</option>
+                            <option value="5">5 minutes</option>
+                            <option value="10">10 minutes</option>
+                            <option value="15" selected>15 minutes</option>
+                            <option value="20">20 minutes</option>
+                            <option value="30">30 minutes</option>
+                        </select>
+
+                    </label>
+
+                </div>
+
+                <div class="ss-options">
+
+                    <label>
+                        <input type="checkbox"
+                               id="ssWeekends" checked>
+                        Include weekends
+                    </label>
+
+                    <label>
+                        <input type="checkbox"
+                               id="ssMeals" checked>
+                        Protect lunch and dinner
+                    </label>
+
+                </div>
+
+            </section>
+
+            <section class="ss-panel">
+
+                <h2>2. Estimate your workload</h2>
+
+                <p class="ss-subtitle">
+                    Enter the remaining hours needed for each
+                    upcoming deadline. Enter 0 to exclude a task
+                    from this schedule.
+                </p>
+
+                <div id="ssTasks">
+                    Loading your deadlines...
+                </div>
+
+            </section>
+
+            <button type="submit"
+                    class="ss-button"
+                    id="ssGenerate"
+                    disabled>
+
+                Generate smart schedule
+
+            </button>
+
+            <div id="ssError" role="alert"></div>
+
+        </form>
+
+        <section id="ssResult" hidden>
+
+            <h2 id="ssWeekTitle">
+                Your recommended schedule
+            </h2>
+
+            <div class="ss-stats">
+
+                <div class="ss-stat">
+                    <span>Available study time</span>
+                    <strong id="ssAvailable">0h</strong>
+                </div>
+
+                <div class="ss-stat">
+                    <span>Scheduled study time</span>
+                    <strong id="ssScheduled">0h</strong>
+                </div>
+
+                <div class="ss-stat">
+                    <span>Study sessions</span>
+                    <strong id="ssCount">0</strong>
+                </div>
+
+            </div>
+
+            <div class="ss-legend">
+
+                <span>
+                    <i class="ss-dot" style="background:#a51c30"></i>
+                    Existing event
+                </span>
+
+                <span>
+                    <i class="ss-dot" style="background:#3976c5"></i>
+                    Study session
+                </span>
+
+                <span>
+                    <i class="ss-dot" style="background:#aaa"></i>
+                    Break
+                </span>
+
+                <span>
+                    <i class="ss-dot" style="background:#39855b"></i>
+                    Meal
+                </span>
+
+                <span>
+                    <i class="ss-dot" style="background:#d97706"></i>
+                    Deadline
+                </span>
+
+            </div>
+
+            <div id="ssCalendar" class="ss-week"></div>
+
+        </section>
+
+    </main>
+
+    <script src="{{ url_for('static', filename='events.js') }}"></script>
+
+</body>
+
+</html>
+

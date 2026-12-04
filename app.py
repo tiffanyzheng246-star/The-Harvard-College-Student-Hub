@@ -3,7 +3,7 @@ import csv
 import json
 import re
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta, time
 from pathlib import Path
 from flask import Flask, abort, jsonify, render_template, request, redirect
 
@@ -384,6 +384,9 @@ def index():
 def events_page():
     return render_template("events.html")
 
+@app.route("/smart-scheduler")
+def smart_scheduler():
+    return render_template("smart_scheduler.html")
 
 @app.route("/api/state")
 def api_state():
@@ -595,5 +598,540 @@ def api_item_edit(iid):
 
     return jsonify(_events_item(updated))
 
+# ==========================================
+# SMART SCHEDULER
+# ==========================================
+
+def scheduler_minutes(start, end):
+    return max(0, int((end - start).total_seconds() / 60))
 
 
+def scheduler_subtract(slots, busy_start, busy_end):
+    """Remove an occupied interval from available time."""
+
+    result = []
+
+    for start, end in slots:
+
+        # No overlap
+        if busy_end <= start or busy_start >= end:
+            result.append((start, end))
+            continue
+
+        # Available time before the commitment
+        if start < busy_start:
+            result.append((start, busy_start))
+
+        # Available time after the commitment
+        if busy_end < end:
+            result.append((busy_end, end))
+
+    return result
+
+
+def scheduler_capacity(slots, session, rest):
+    """Calculate effective study time, accounting for breaks."""
+
+    total = 0
+
+    for start, end in slots:
+
+        minutes = scheduler_minutes(start, end)
+
+        # Each cycle consists of studying and resting
+        cycles, remaining = divmod(minutes, session + rest)
+
+        total += cycles * session
+        total += min(remaining, session)
+
+    return total
+
+
+def scheduler_due(item):
+    """Convert a deadline into an exact datetime."""
+
+    value = item["start"]
+
+    # Untimed deadlines are due at the end of the day
+    if "T" not in value:
+        return datetime.fromisoformat(value) + timedelta(days=1)
+
+    return datetime.fromisoformat(value)
+
+
+def scheduler_score(task, now, slots, session, rest):
+    """Rank tasks by importance, urgency and workload."""
+
+    priority_points = {
+        1: 10,
+        2: 5,
+        3: 1
+    }
+
+    priority = priority_points.get(task["priority"], 5)
+
+    days = max(
+        0,
+        (task["due"] - now).total_seconds() / 86400
+    )
+
+    urgency = 10 / (days + 1)
+
+    workload = min(task["remaining"] / 60, 5)
+
+    # Calculate available study time before this deadline
+    before_due = []
+
+    for start, end in slots:
+
+        start = max(start, now)
+        end = min(end, task["due"])
+
+        if start < end:
+            before_due.append((start, end))
+
+    available = scheduler_capacity(
+        before_due, session, rest
+    )
+
+    pressure = min(
+        10,
+        10 * task["remaining"] / max(available, 1)
+    )
+
+    return priority + urgency + workload + pressure
+
+
+def generate_smart_schedule(
+    items,
+    week,
+    earliest,
+    latest,
+    session,
+    rest,
+    estimates,
+    weekends,
+    meals,
+    now
+):
+
+    # Normalize selected date to Monday
+    monday = week - timedelta(days=week.weekday())
+
+    week_end = monday + timedelta(days=7)
+
+    # Consider deadlines up to one week beyond this week
+    lookahead = week_end + timedelta(days=7)
+
+    days = {}
+    slots = []
+    tasks = []
+
+    # --------------------------------------
+    # STEP 1: Establish daily working hours
+    # --------------------------------------
+
+    for i in range(7):
+
+        day = monday + timedelta(days=i)
+        key = day.date().isoformat()
+
+        days[key] = {
+            "date": key,
+            "blocks": [],
+            "available": 0,
+            "scheduled": 0
+        }
+
+        start = datetime.combine(day.date(), earliest)
+        end = datetime.combine(day.date(), latest)
+
+        start = max(start, now)
+
+        if not weekends and i >= 5:
+            continue
+
+        if start < end:
+            slots.append((start, end))
+
+    # --------------------------------------
+    # STEP 2: Block out existing events
+    # --------------------------------------
+
+    for item in items:
+
+        if item["kind"] != "event":
+            continue
+
+        start = datetime.fromisoformat(item["start"])
+
+        if "T" not in item["start"]:
+
+            # Untimed events are treated as all-day events
+            end = start + timedelta(days=1)
+
+        elif item.get("end"):
+
+            end = datetime.fromisoformat(item["end"])
+
+        else:
+
+            # Default duration for events without an end time
+            end = start + timedelta(hours=1)
+
+        if end <= monday or start >= week_end:
+            continue
+
+        slots = scheduler_subtract(slots, start, end)
+
+        # Display events on their corresponding days
+        for key in days:
+
+            day_start = datetime.fromisoformat(key)
+            day_end = day_start + timedelta(days=1)
+
+            a = max(start, day_start)
+            b = min(end, day_end)
+
+            if a < b:
+
+                days[key]["blocks"].append({
+                    "title": item["title"],
+                    "type": "event",
+                    "start": a.isoformat(),
+                    "end": b.isoformat()
+                })
+
+    # --------------------------------------
+    # STEP 3: Protect meal times
+    # --------------------------------------
+
+    if meals:
+
+        for key in days:
+
+            day = datetime.fromisoformat(key)
+
+            for hour, title in [
+                (12, "Lunch"),
+                (18, "Dinner")
+            ]:
+
+                start = day + timedelta(hours=hour)
+                end = start + timedelta(hours=1)
+
+                work_start = datetime.combine(
+                    day.date(), earliest
+                )
+
+                work_end = datetime.combine(
+                    day.date(), latest
+                )
+
+                start = max(start, work_start, now)
+                end = min(end, work_end)
+
+                if start >= end:
+                    continue
+
+                # Only display meal blocks in free intervals
+                for a, b in slots:
+
+                    meal_start = max(a, start)
+                    meal_end = min(b, end)
+
+                    if meal_start < meal_end:
+
+                        days[key]["blocks"].append({
+                            "title": title,
+                            "type": "meal",
+                            "start": meal_start.isoformat(),
+                            "end": meal_end.isoformat()
+                        })
+
+                slots = scheduler_subtract(
+                    slots, start, end
+                )
+
+    slots.sort()
+
+    # --------------------------------------
+    # STEP 4: Calculate available study time
+    # --------------------------------------
+
+    for start, end in slots:
+
+        key = start.date().isoformat()
+
+        days[key]["available"] += scheduler_capacity(
+            [(start, end)], session, rest
+        )
+
+    total_available = sum(
+        day["available"] for day in days.values()
+    )
+
+    # --------------------------------------
+    # STEP 5: Retrieve unfinished deadlines
+    # --------------------------------------
+
+    for item in items:
+
+        if item["kind"] != "deadline" or item["done"]:
+            continue
+
+        due = scheduler_due(item)
+
+        if due <= max(monday, now) or due > lookahead:
+            continue
+
+        # Estimates are supplied in minutes
+        remaining = estimates.get(str(item["id"]), 60)
+
+        if remaining <= 0:
+            continue
+
+        tasks.append({
+            "id": item["id"],
+            "title": item["title"],
+            "priority": item["priority"],
+            "due": due,
+            "remaining": remaining,
+            "allocated": 0
+        })
+
+        # Display the actual deadline on the calendar
+        key = item["start"][:10]
+
+        if key in days:
+
+            days[key]["blocks"].append({
+                "title": item["title"],
+                "type": "deadline",
+                "start": item["start"],
+                "end": None
+            })
+
+    # --------------------------------------
+    # STEP 6: Allocate study sessions
+    # --------------------------------------
+
+    for index, (slot_start, slot_end) in enumerate(slots):
+
+        cursor = slot_start
+
+        while cursor < slot_end:
+
+            eligible = [
+                task for task in tasks
+                if task["remaining"] > 0
+                and task["due"] > cursor
+            ]
+
+            if not eligible:
+                break
+
+            remaining_slots = [
+                (cursor, slot_end),
+                *slots[index + 1:]
+            ]
+
+            # Recalculate rankings as the schedule fills
+            eligible.sort(
+                key=lambda task: (
+                    -scheduler_score(
+                        task,
+                        cursor,
+                        remaining_slots,
+                        session,
+                        rest
+                    ),
+                    task["due"],
+                    task["priority"],
+                    task["id"]
+                )
+            )
+
+            task = eligible[0]
+
+            # Protect earlier deadlines from being crowded out
+            for other in eligible:
+
+                if other["due"] >= task["due"]:
+                    continue
+
+                before_due = []
+
+                for a, b in remaining_slots:
+
+                    b = min(b, other["due"])
+
+                    if a < b:
+                        before_due.append((a, b))
+
+                capacity = scheduler_capacity(
+                    before_due, session, rest
+                )
+
+                if capacity - other["remaining"] < session + rest:
+                    task = other
+                    break
+
+            # Limit session length by availability and deadline
+            duration = min(
+                session,
+                task["remaining"],
+                scheduler_minutes(cursor, slot_end),
+                scheduler_minutes(cursor, task["due"])
+            )
+
+            if duration <= 0:
+                break
+
+            end = cursor + timedelta(minutes=duration)
+
+            key = cursor.date().isoformat()
+
+            days[key]["blocks"].append({
+                "title": task["title"],
+                "type": "study",
+                "start": cursor.isoformat(),
+                "end": end.isoformat(),
+                "minutes": duration,
+                "priority": task["priority"],
+                "task_id": task["id"]
+            })
+
+            task["remaining"] -= duration
+            task["allocated"] += duration
+
+            days[key]["scheduled"] += duration
+
+            cursor = end
+
+            # Insert a break before another study session
+            if rest > 0 and cursor < slot_end:
+
+                break_end = min(
+                    cursor + timedelta(minutes=rest),
+                    slot_end
+                )
+
+                if any(
+                    t["remaining"] > 0
+                    and t["due"] > break_end
+                    for t in tasks
+                ) and break_end < slot_end:
+
+                    days[key]["blocks"].append({
+                        "title": "Study break",
+                        "type": "break",
+                        "start": cursor.isoformat(),
+                        "end": break_end.isoformat()
+                    })
+
+                cursor = break_end
+
+    # --------------------------------------
+    # STEP 7: Return recommended schedule
+    # --------------------------------------
+
+    for day in days.values():
+
+        day["blocks"].sort(
+            key=lambda block: block["start"]
+        )
+
+    return {
+        "week": monday.date().isoformat(),
+        "week_end": (
+            week_end - timedelta(days=1)
+        ).date().isoformat(),
+
+        "available": total_available,
+
+        "scheduled": sum(
+            day["scheduled"] for day in days.values()
+        ),
+
+        "days": list(days.values())
+    }
+
+@app.route("/api/smart-schedule", methods=["POST"])
+def api_smart_schedule():
+
+    uid = _events_uid()
+
+    data = request.get_json(silent=True) or {}
+
+    try:
+
+        week = datetime.strptime(
+            data["week"], "%Y-%m-%d"
+        )
+
+        earliest = time.fromisoformat(data["earliest"])
+        latest = time.fromisoformat(data["latest"])
+
+        session = int(data.get("session", 60))
+        rest = int(data.get("rest", 15))
+
+        now = datetime.fromisoformat(data["now"])
+
+        if now.tzinfo is not None:
+            raise ValueError()
+
+        estimates = {
+            str(key): int(value)
+            for key, value in data.get("estimates", {}).items()
+        }
+
+        if earliest >= latest:
+            return jsonify({
+                "error": "Latest working time must be after earliest."
+            }), 400
+
+        if not 15 <= session <= 180:
+            raise ValueError()
+
+        if not 0 <= rest <= 60:
+            raise ValueError()
+
+        if any(
+            value < 0 or value > 60000
+            for value in estimates.values()
+        ):
+            raise ValueError()
+
+    except (ValueError, KeyError, TypeError, AttributeError):
+
+        return jsonify({
+            "error": "Invalid scheduling preferences."
+        }), 400
+
+    # Retrieve existing events and deadlines
+    rows = _events_run(
+        "SELECT * FROM ev_items WHERE uid=?",
+        (uid,),
+        fetch=True
+    )
+
+    items = [
+        _events_item(row)
+        for row in rows
+    ]
+
+    result = generate_smart_schedule(
+        items,
+        week,
+        earliest,
+        latest,
+        session,
+        rest,
+        estimates,
+        data.get("weekends", True),
+        data.get("meals", True),
+        now
+    )
+
+    return jsonify(result)

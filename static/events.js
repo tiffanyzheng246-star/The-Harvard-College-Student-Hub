@@ -1,3 +1,4 @@
+if (document.getElementById('iform')) {
 /* Club calendar: pick clubs, track status, add events/deadlines, detect conflicts, calendar + to-do list. */
 const MAX = 15;
 const PALETTE = ['#a51c30','#2a6f97','#2d8a5a','#c77d0a','#7b4fa8','#d0475f','#177e89','#8a6d3b','#4361ee','#b5446e','#5f7a1f','#c1440e','#3d6b8e','#8e3b8f','#5c5c5c'];
@@ -625,3 +626,518 @@ api('GET', '/api/state').then(s => {
     `<div class="ev-empty">Couldn't load: ${esc(e.message)}</div>`;
 
 });
+}
+
+/* ==========================================
+   SMART SCHEDULER
+   ========================================== */
+
+if (document.getElementById('ssForm')) {
+
+    const ss = id => document.getElementById(id);
+
+    // Use the same anonymous user ID as events.html
+    let uid = localStorage.getItem('ev_uid');
+
+    if (!uid) {
+        uid = crypto.randomUUID();
+        localStorage.setItem('ev_uid', uid);
+    }
+
+    let deadlines = [];
+
+    let estimates = {};
+
+    try {
+        estimates = JSON.parse(
+            localStorage.getItem('ss_estimates') || '{}'
+        );
+    } catch (e) {
+        estimates = {};
+    }
+
+
+    // Escape user-entered text before inserting HTML
+    function ssEscape(value) {
+
+        return String(value ?? '').replace(
+            /[&<>"']/g,
+            char => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[char]
+        );
+
+    }
+
+
+    async function ssApi(method, url, body) {
+
+        const response = await fetch(url, {
+
+            method,
+
+            headers: {
+                'Content-Type': 'application/json',
+                'X-User': uid
+            },
+
+            body: body === undefined
+                ? undefined
+                : JSON.stringify(body)
+
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error || 'Request failed.'
+            );
+        }
+
+        return result;
+
+    }
+
+
+    // Convert a local date into YYYY-MM-DD
+    function ssDate(date) {
+
+        const y = date.getFullYear();
+
+        const m = String(
+            date.getMonth() + 1
+        ).padStart(2, '0');
+
+        const d = String(
+            date.getDate()
+        ).padStart(2, '0');
+
+        return `${y}-${m}-${d}`;
+
+    }
+
+
+    function ssMonday(value) {
+
+        const date = new Date(value + 'T00:00:00');
+
+        const offset = (date.getDay() + 6) % 7;
+
+        date.setDate(date.getDate() - offset);
+
+        return date;
+
+    }
+
+
+    function ssHours(minutes) {
+
+        const hours = Math.floor(minutes / 60);
+        const rest = minutes % 60;
+
+        if (!rest) return `${hours}h`;
+
+        if (!hours) return `${rest}m`;
+
+        return `${hours}h ${rest}m`;
+
+    }
+
+
+    function ssTime(value) {
+
+        if (!value || !value.includes('T')) {
+            return 'All day';
+        }
+
+        const date = new Date(value);
+
+        return date.toLocaleTimeString([], {
+            hour: 'numeric',
+            minute: '2-digit'
+        });
+
+    }
+
+
+    // --------------------------------------
+    // Display upcoming deadlines
+    // --------------------------------------
+
+    function renderSchedulerTasks() {
+
+        const monday = ssMonday(ss('ssWeek').value);
+
+        const limit = new Date(monday);
+
+        // Include deadlines in the following week
+        limit.setDate(limit.getDate() + 14);
+
+        const now = new Date();
+
+        const lower = new Date(
+            Math.max(monday.getTime(), now.getTime())
+        );
+
+        const upcoming = deadlines.filter(task => {
+
+            let due;
+
+            if (task.start.includes('T')) {
+
+                due = new Date(task.start);
+
+            } else {
+
+                due = new Date(task.start + 'T00:00:00');
+                due.setDate(due.getDate() + 1);
+
+            }
+
+            return due > lower && due <= limit;
+
+        });
+
+        upcoming.sort(
+            (a, b) => a.start.localeCompare(b.start)
+        );
+
+        if (!upcoming.length) {
+
+            ss('ssTasks').innerHTML = `
+                <div class="ss-empty">
+                    No upcoming deadlines for this period.
+                </div>
+            `;
+
+            return;
+
+        }
+
+        const priorities = {
+            1: 'High',
+            2: 'Normal',
+            3: 'Low'
+        };
+
+        ss('ssTasks').innerHTML = upcoming.map(task => `
+
+            <div class="ss-task">
+
+                <div>
+
+                    <strong>
+                        ${ssEscape(task.title)}
+                    </strong>
+
+                    <small>
+                        Due ${ssEscape(task.start.replace('T', ' '))}
+                        · ${priorities[task.priority]} priority
+                    </small>
+
+                </div>
+
+                <label class="ss-task-hours">
+
+                    <input
+                        type="number"
+                        class="ss-estimate"
+                        data-id="${ssEscape(task.id)}"
+                        min="0"
+                        max="1000"
+                        step="0.25"
+                        value="${Number(estimates[task.id] ?? 60) / 60}"
+                        required
+                    >
+
+                    hrs
+
+                </label>
+
+            </div>
+
+        `).join('');
+
+        ss('ssTasks').querySelectorAll('.ss-estimate')
+            .forEach(input => {
+
+                input.onchange = () => {
+
+                    if (!input.checkValidity()) return;
+
+                    estimates[input.dataset.id] =
+                        Math.round(Number(input.value) * 60);
+
+                    localStorage.setItem(
+                        'ss_estimates',
+                        JSON.stringify(estimates)
+                    );
+
+                };
+
+            });
+
+    }
+
+
+    // --------------------------------------
+    // Render generated weekly schedule
+    // --------------------------------------
+
+    function renderSmartSchedule(result) {
+
+        const first = new Date(
+            result.week + 'T00:00:00'
+        );
+
+        const last = new Date(
+            result.week_end + 'T00:00:00'
+        );
+
+        const format = {
+            month: 'short',
+            day: 'numeric'
+        };
+
+        ss('ssWeekTitle').textContent =
+            'Your recommended schedule · ' +
+            first.toLocaleDateString([], format) +
+            ' – ' +
+            last.toLocaleDateString([], format);
+
+        ss('ssAvailable').textContent =
+            ssHours(result.available);
+
+        ss('ssScheduled').textContent =
+            ssHours(result.scheduled);
+
+        const count = result.days.reduce(
+            (total, day) => total + day.blocks.filter(
+                block => block.type === 'study'
+            ).length,
+            0
+        );
+
+        ss('ssCount').textContent = count;
+
+        ss('ssCalendar').innerHTML = result.days.map(day => {
+
+            const date = new Date(
+                day.date + 'T00:00:00'
+            );
+
+            const heading = date.toLocaleDateString([], {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric'
+            });
+
+            const blocks = day.blocks.map(block => {
+
+                let timing = ssTime(block.start);
+
+                if (block.end) {
+                    timing += ' – ' + ssTime(block.end);
+                }
+
+                let title = block.title;
+
+                if (block.type === 'study') {
+                    title = 'Study: ' + title;
+                }
+
+                if (block.type === 'deadline') {
+                    title = 'Due: ' + title;
+                }
+
+                return `
+
+                    <div class="ss-block ss-${ssEscape(block.type)}">
+
+                        <strong>
+                            ${ssEscape(title)}
+                        </strong>
+
+                        <small>
+                            ${ssEscape(timing)}
+                        </small>
+
+                        ${block.type === 'study' ? `
+                            <small>
+                                ${ssHours(block.minutes)}
+                            </small>
+                        ` : ''}
+
+                    </div>
+
+                `;
+
+            }).join('');
+
+            return `
+
+                <div class="ss-day">
+
+                    <div class="ss-day-header">
+
+                        <h3>${ssEscape(heading)}</h3>
+
+                        <small>
+                            ${ssHours(day.scheduled)} studying
+                        </small>
+
+                    </div>
+
+                    ${blocks || `
+                        <div class="ss-empty">
+                            No scheduled commitments
+                        </div>
+                    `}
+
+                </div>
+
+            `;
+
+        }).join('');
+
+        ss('ssResult').hidden = false;
+
+        ss('ssResult').scrollIntoView({
+            behavior: 'smooth',
+            block: 'start'
+        });
+
+    }
+
+
+    // --------------------------------------
+    // Generate schedule
+    // --------------------------------------
+
+    ss('ssForm').onsubmit = async event => {
+
+        event.preventDefault();
+
+        ss('ssError').textContent = '';
+
+        ss('ssGenerate').disabled = true;
+
+        ss('ssGenerate').textContent =
+            'Generating your schedule...';
+
+        try {
+
+            // Collect the latest workload estimates
+            document.querySelectorAll('.ss-estimate')
+                .forEach(input => {
+
+                    estimates[input.dataset.id] =
+                        Math.round(Number(input.value) * 60);
+
+                });
+
+            localStorage.setItem(
+                'ss_estimates',
+                JSON.stringify(estimates)
+            );
+
+            const now = new Date();
+
+            const localNow =
+                ssDate(now) + 'T' +
+                String(now.getHours()).padStart(2, '0') +
+                ':' +
+                String(now.getMinutes()).padStart(2, '0');
+
+            const body = {
+
+                week: ss('ssWeek').value,
+
+                earliest: ss('ssEarliest').value,
+
+                latest: ss('ssLatest').value,
+
+                session: Number(ss('ssSession').value),
+
+                rest: Number(ss('ssBreak').value),
+
+                weekends: ss('ssWeekends').checked,
+
+                meals: ss('ssMeals').checked,
+
+                estimates,
+
+                now: localNow
+
+            };
+
+            const result = await ssApi(
+                'POST',
+                '/api/smart-schedule',
+                body
+            );
+
+            renderSmartSchedule(result);
+
+        } catch (error) {
+
+            ss('ssError').textContent = error.message;
+
+        } finally {
+
+            ss('ssGenerate').disabled = false;
+
+            ss('ssGenerate').textContent =
+                'Regenerate smart schedule';
+
+        }
+
+    };
+
+
+    // --------------------------------------
+    // Initialize scheduler
+    // --------------------------------------
+
+    ss('ssWeek').value = ssDate(
+        ssMonday(ssDate(new Date()))
+    );
+
+    ss('ssWeek').onchange = () => {
+
+        if (!ss('ssWeek').value) return;
+
+        ss('ssWeek').value = ssDate(
+            ssMonday(ss('ssWeek').value)
+        );
+
+        renderSchedulerTasks();
+
+        ss('ssResult').hidden = true;
+
+    };
+
+
+    ssApi('GET', '/api/state').then(state => {
+
+        deadlines = state.items.filter(
+            item => item.kind === 'deadline' && !item.done
+        );
+
+        renderSchedulerTasks();
+
+        ss('ssGenerate').disabled = false;
+
+    }).catch(error => {
+
+        ss('ssTasks').textContent =
+            'Could not load your deadlines: ' + error.message;
+
+    });
+
+}
