@@ -124,7 +124,33 @@
 .ev-status.s-in{background:#e3f4e9;color:#1f6b3f}
 .ev-status.s-out{background:#eee;color:#777}
 .ev-si.is-out .ev-grow>b{opacity:.55}
+.ev-edit {
+    background: transparent;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: 0.2s;
+}
 
+.ev-edit:hover {
+    background: #f9e8eb;
+    border-color: #a51c30;
+    color: #a51c30;
+}
+
+.ev-cancel-edit {
+    background: transparent;
+    border: 1px solid #aaa;
+    border-radius: 6px;
+    padding: 10px 16px;
+    cursor: pointer;
+}
+
+.ev-cancel-edit:hover {
+    background: #f0f0f0;
+}
 .site-nav{display:flex;gap:22px;padding:16px 28px;border-bottom:1px solid #eadfda;background:#fff;font:600 14px system-ui,sans-serif}
 .site-nav a{color:#241b1c;text-decoration:none}
 .site-nav a:hover{color:#a51c30}

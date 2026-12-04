@@ -23,6 +23,7 @@ async function api(method, url, body) {
 /* ---------- state ---------- */
 let CLUBS = [], picks = [], groups = [], items = [], statuses = {}, CONF = {};
 let activeCat = 'All', statusFilter = 'all', kind = 'event', sortBy = 'prio', view = new Date(), selDay = null, gcolor = null, gchosen = false;
+let editingId = null;
 view.setDate(1);
 
 const clubById = id => CLUBS.find(c => c.id === id) || groups.find(g => g.id === id);
@@ -57,7 +58,17 @@ function span(it) {
   if (it.kind !== 'event' || !hasTime(it) || it.done) return null;
   return [it.d, it.e || new Date(it.d.getTime() + 36e5)];
 }
-const beats = (a, b) => a.priority < b.priority || (a.priority === b.priority && a.id > b.id);
+const beats = (a, b) => {
+  if (a.priority !== b.priority) {
+    return a.priority < b.priority;
+  }
+
+  if (a.d.getTime() !== b.d.getTime()) {
+    return a.d < b.d;
+  }
+
+  return a.id < b.id;
+};
 function overlap(a, b) {
   const x = span(a), y = span(b); if (!x || !y) return null;
   const s = new Date(Math.max(x[0], y[0])), e = new Date(Math.min(x[1], y[1]));
@@ -73,8 +84,8 @@ const isWinner = it => !!CONF[it.id] && CONF[it.id].every(c => beats(it, c.o));
 function askConflict(tmp, hits) {
   $('mbody').innerHTML = `<p>“${esc(tmp.title)}” (${esc(fmt(tmp))}) overlaps with:</p>` + hits.map(h =>
     `<div class="ev-cf"><b>${esc(h.o.title)}</b>${esc(nameOf(h.o.club))} · ${esc(fmt(h.o))}<br>Overlap: <strong>${tr(h.ov)}</strong><br>${
-      beats(tmp, h.o) ? 'The new event would take priority.' : 'The existing event keeps priority.'}</div>`).join('')
-    + '<p>If you add it anyway, both stay on your calendar. The higher-priority event gets a bold outline (if tied, the one added later).</p>';
+      beats(tmp, h.o) ? 'The earlier event would take priority.' : 'The existing event keeps priority.'}</div>`).join('')
+    + '<p>If you add it anyway, both stay on your calendar. The higher-priority event gets a bold outline (if tied, the one occuring earlier or added first).</p>';
   $('modal').hidden = false; $('mok').focus();
   return new Promise(res => {
     const onKey = ev => { if (ev.key === 'Escape') done(false); };
@@ -184,7 +195,9 @@ $('kind').querySelectorAll('button').forEach(b => b.onclick = () => {
   const ev = kind === 'event';
   $('locwrap').hidden = !ev; $('endwrap').hidden = !ev;
   $('tl').textContent = ev ? 'Start time (optional)' : 'Due time (optional)';
-  $('add').textContent = ev ? 'Add event' : 'Add deadline';
+  $('add').textContent = editingId !== null
+    ? 'Save changes'
+    : (ev ? 'Add event' : 'Add deadline');
 });
 $('iform').onsubmit = async e => {
   e.preventDefault();
@@ -199,15 +212,48 @@ $('iform').onsubmit = async e => {
   $('add').disabled = true;
   try {
     if (kind === 'event' && time) {   // warn about overlaps before adding
-      const tmp = prep({id: Math.max(0, ...items.map(i => i.id)) + 1, kind, title: body.title, start: body.start, end: body.end, club: body.club, priority: body.priority, done: false});
+      const original = items.find(i => i.id === editingId);
+
+      const tmp = prep({
+        id: editingId ?? Math.max(0, ...items.map(i => i.id)) + 1,
+        kind,
+        title: body.title,
+        start: body.start,
+        end: body.end,
+        club: body.club,
+        priority: body.priority,
+        done: original ? original.done : false
+      });
       const hits = conflictsFor(tmp);
       if (hits.length && !(await askConflict(tmp, hits))) { $('add').disabled = false; return; }
     }
-    const it = prep(await api('POST', '/api/items', body));
-    items.push(it); view = new Date(it.d.getFullYear(), it.d.getMonth(), 1); selDay = null;
-    $('title').value = ''; $('desc').value = ''; $('loc').value = ''; $('etime').value = '';
-    err.textContent = 'Added to your calendar and to-do list.'; err.className = 'ev-err ok';
-    renderCal(); renderTodo();
+    const wasEditing = editingId !== null;
+let it;
+
+if (wasEditing) {
+  it = prep(await api(
+    'PATCH',
+    '/api/items/' + editingId,
+    body
+  ));
+
+  items = items.map(i => i.id === editingId ? it : i);
+
+} else {
+  it = prep(await api('POST', '/api/items', body));
+  items.push(it);
+}
+
+cancelEditing();
+   $('title').value = ''; $('desc').value = ''; $('loc').value = ''; $('etime').value = '';
+
+err.textContent = wasEditing
+  ? 'Changes saved successfully.'
+  : 'Added to your calendar and to-do list.';
+
+err.className = 'ev-err ok';
+
+renderCal(); renderTodo();
   } catch (x) { err.textContent = x.message; }
   $('add').disabled = false;
 };
@@ -251,8 +297,10 @@ function row(it) {
       ${cf.map(x => `<div class="ev-conf">⚠ Overlaps “${esc(x.o.title)}” (${esc(nameOf(x.o.club))}) · ${tr(x.ov)}</div>`).join('')}
       ${it.description ? `<div class="ev-d">${esc(it.description)}</div>` : ''}
     </div>
-    <button class="ev-x" data-id="${it.id}" title="Delete">×</button>
-  </div>`;
+    <button type="button" class="ev-edit"
+            data-id="${it.id}" title="Edit">✎</button>
+    <button type="button" class="ev-x"
+            data-id="${it.id}" title="Delete">×</button>  </div>`;
 }
 function renderTodo() {
   computeConflicts();
@@ -266,6 +314,59 @@ function renderTodo() {
     : `<div class="ev-empty">${items.length ? 'Nothing on this day.' : 'No events or deadlines yet. Add one above.'}</div>`;
   $('todo').querySelectorAll('.ev-check').forEach(el => el.onchange = () => toggleDone(+el.dataset.id, el.checked));
   $('todo').querySelectorAll('.ev-x').forEach(el => el.onclick = () => deleteItem(+el.dataset.id));
+  $('todo').querySelectorAll('.ev-edit').forEach(
+  el => el.onclick = () => editItem(+el.dataset.id)
+);
+}
+function editItem(id) {
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+
+  editingId = id;
+
+  // Select event or deadline mode
+  $('kind').querySelectorAll('button').forEach(b => {
+    if (b.dataset.k === it.kind) b.click();
+  });
+
+  // Fill the form with existing information
+  $('title').value = it.title;
+  $('club').value = it.club;
+  $('date').value = it.start.split('T')[0];
+  $('time').value = it.start.split('T')[1] || '';
+  $('etime').value = it.end ? it.end.split('T')[1] || '' : '';
+  $('loc').value = it.location || '';
+  $('desc').value = it.description || '';
+  $('prio').value = it.priority;
+
+  $('add').textContent = 'Save changes';
+  $('cancelEdit').hidden = false;
+
+  $('ferr').textContent = 'Editing: ' + it.title;
+  $('ferr').className = 'ev-err';
+
+  $('iform').scrollIntoView({
+    behavior: 'smooth',
+    block: 'center'
+  });
+
+  $('title').focus();
+}
+
+function cancelEditing() {
+  editingId = null;
+
+  $('title').value = '';
+  $('desc').value = '';
+  $('loc').value = '';
+  $('time').value = '';
+  $('etime').value = '';
+  $('ferr').textContent = '';
+
+  $('add').textContent =
+    kind === 'event' ? 'Add event' : 'Add deadline';
+
+  $('cancelEdit').hidden = true;
 }
 async function toggleDone(id, done) {
   const it = items.find(i => i.id === id); it.done = done; renderCal(); renderTodo();
@@ -287,6 +388,7 @@ $('next').onclick = () => { view.setMonth(view.getMonth() + 1); renderCal(); };
 $('clear').onclick = () => { selDay = null; renderCal(); renderTodo(); };
 $('sort').querySelectorAll('button').forEach(b => b.onclick = () => { sortBy = b.dataset.s; segOn('sort', b); renderTodo(); });
 $('date').value = ymd(new Date());
+$('cancelEdit').onclick = cancelEditing;
 
 renderAll();
 api('GET', '/api/state').then(s => {

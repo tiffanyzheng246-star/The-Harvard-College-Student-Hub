@@ -199,13 +199,84 @@ def api_item_add():
 @app.route("/api/items/<int:iid>", methods=["PATCH", "DELETE"])
 def api_item_edit(iid):
     uid = _events_uid()
-    if request.method == "DELETE":
-        _events_run("DELETE FROM ev_items WHERE id=? AND uid=?", (iid, uid))
-    else:
-        d = request.get_json(silent=True) or {}
-        _events_run("UPDATE ev_items SET done=? WHERE id=? AND uid=?", (1 if d.get("done") else 0, iid, uid))
-    return jsonify({"ok": True})
 
+    rows = _events_run(
+        "SELECT * FROM ev_items WHERE id=? AND uid=?",
+        (iid, uid), fetch=True
+    )
+
+    if not rows:
+        return jsonify({"error": "Item not found."}), 404
+
+    if request.method == "DELETE":
+        _events_run(
+            "DELETE FROM ev_items WHERE id=? AND uid=?",
+            (iid, uid)
+        )
+        return jsonify({"ok": True})
+
+    d = request.get_json(silent=True) or {}
+    old = rows[0]
+
+    kind = d.get("kind", old["kind"])
+    title = str(d.get("title", old["title"])).strip()[:120]
+    start = str(d.get("start", old["start"]))
+    end = str(d.get("end", old["finish"])) if kind == "event" else ""
+    club = str(d.get("club", old["club"]))
+    location = str(d.get("location", old["location"])).strip()[:120] if kind == "event" else ""
+    description = str(d.get("description", old["description"])).strip()[:300]
+    done = 1 if d.get("done", old["done"]) else 0
+
+    try:
+        priority = int(d.get("priority", old["priority"]))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid priority."}), 400
+
+    if (
+        kind not in ("event", "deadline")
+        or not title
+        or priority not in (1, 2, 3)
+        or not _events_valid_start(start)
+    ):
+        return jsonify({"error": "Please enter valid event details."}), 400
+
+    if end:
+        if (
+            "T" not in start
+            or "T" not in end
+            or not _events_valid_start(end)
+            or end[:10] != start[:10]
+        ):
+            return jsonify({"error": "Start and end must be on the same date."}), 400
+
+        if end <= start:
+            return jsonify({"error": "End time must be after start time."}), 400
+
+    if (
+        club not in _events_my_group_ids(uid)
+        and club not in {c["id"] for c in _events_clubs()}
+    ):
+        return jsonify({"error": "Pick a valid club or group."}), 400
+
+    _events_run(
+        """UPDATE ev_items
+           SET kind=?, title=?, start=?, finish=?,
+               location=?, description=?, club=?,
+               priority=?, done=?
+           WHERE id=? AND uid=?""",
+        (
+            kind, title, start, end, location,
+            description, club, priority, done,
+            iid, uid
+        )
+    )
+
+    updated = _events_run(
+        "SELECT * FROM ev_items WHERE id=? AND uid=?",
+        (iid, uid), fetch=True
+    )[0]
+
+    return jsonify(_events_item(updated))
 
 
 
