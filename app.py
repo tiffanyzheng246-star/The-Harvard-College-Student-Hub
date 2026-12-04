@@ -1,8 +1,8 @@
-import os
 import csv
 import re
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request
+from events_scraper import find_upcoming_events
 
 # from helpers import apology, login_required, lookup, usd
 
@@ -49,22 +49,27 @@ def api_clubs():
 
 @app.route("/api/events")
 def api_events():
-    # Reads data/events.csv if it exists. No file yet -> 404 and the page uses demo data.
+    # Keep manually curated events, then augment them with explicitly dated website events.
     path = EVENTS_DATA / "events.csv"
-    if not path.exists():
-        return jsonify({"error": "no events source yet"}), 404
     club_id = request.args.get("club", "")
-    names = {c["name"]: c["id"] for c in _events_clubs()}
+    clubs = _events_clubs()
+    club = next((c for c in clubs if c["id"] == club_id), None)
+    if not club:
+        return jsonify([])
     out = []
-    for r in _events_read(path):
-        cid = names.get(r.get("club", "").strip()) or _events_slug(r.get("club", ""))
-        if cid != club_id or not r.get("title") or not r.get("start"):
-            continue
-        out.append({
-            "title": r["title"].strip(),
-            "start": r["start"].strip().replace(" ", "T"),
-            "end": (r.get("end") or "").strip().replace(" ", "T") or None,
-            "location": (r.get("location") or "").strip(),
-            "url": (r.get("link") or "").strip(),
-        })
+    if path.exists():
+        names = {c["name"]: c["id"] for c in clubs}
+        for r in _events_read(path):
+            cid = names.get(r.get("club", "").strip()) or _events_slug(r.get("club", ""))
+            if cid == club_id and r.get("title") and r.get("start"):
+                out.append({
+                    "title": r["title"].strip(),
+                    "start": r["start"].strip().replace(" ", "T"),
+                    "end": (r.get("end") or "").strip().replace(" ", "T") or None,
+                    "location": (r.get("location") or "").strip(),
+                    "url": (r.get("link") or "").strip(),
+                    "kind": "Event",
+                })
+    if club["web"]:
+        out.extend(find_upcoming_events(club["web"]))
     return jsonify(out)
