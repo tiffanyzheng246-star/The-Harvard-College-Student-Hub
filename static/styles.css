@@ -91,9 +91,19 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .ev-page input:focus, .ev-page select:focus, .ev-page textarea:focus,
 .ss-page input:focus, .ss-page select:focus, .ss-page textarea:focus { outline: 2px solid var(--sage); outline-offset: 1px; border-color: transparent; }
 
-.ev-btn, .ev-smart-btn, .ss-btn {
-  display: block; width: 100%; margin-top: 14px; padding: 10px 22px; border: 0; border-radius: var(--r-pill);
-  background: var(--sage-dk); color: #fff; font: 700 19px var(--font-hand); text-align: center; text-decoration: none; cursor: pointer;
+.ev-btn, .ev-smart-btn, .ss-btn, .download-btn {
+    display: block;
+    width: 100%;
+    margin-top: 14px;
+    padding: 10px 22px;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--sage-dk);
+    color: #fff;
+    font: 700 19px var(--font-hand);
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
 }
 .ev-btn:hover:not(:disabled), .ev-smart-btn:hover, .ss-btn:hover:not(:disabled) { background: #3b5e39; }
 .ev-btn:disabled, .ss-btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -639,5 +649,100 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
     * {
         scroll-behavior: auto !important;
         transition: none !important;
+    }
+}
+
+/* ---------- 14. PDF Export ---------- */
+
+@media print {
+
+    @page {
+        size: A4 landscape;
+        margin: 12mm;
+    }
+
+    /* Preserve the app's colors */
+
+    * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    body {
+        background: white !important;
+        margin: 0 !important;
+    }
+
+    /* Hide everything unrelated to the export */
+
+    body *:not(.pdf-export)
+          :not(.pdf-export *) {
+        /* Export visibility handled below */
+    }
+
+    body *:not(.pdf-export):not(.pdf-export *):not(:has(.pdf-export)) {
+        display: none !important;
+    }
+
+    /* Remove surrounding layout constraints */
+
+    body *:has(.pdf-export) {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .pdf-export {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+    }
+
+    /* Hide interactive controls */
+
+    .pdf-export button,
+    .download-btn,
+    .ss-back {
+        display: none !important;
+    }
+
+    /* Calendar formatting */
+
+    #ssCalendar {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 10px;
+        overflow: visible !important;
+    }
+
+    .ss-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+
+    .ss-day,
+    .ss-block,
+    .ss-stat,
+    .ev-day {
+        break-inside: avoid;
+    }
+
+    .ss-day {
+        min-height: 0;
+    }
+
+    .ss-block {
+        font-size: 11px;
+    }
+
+    .ss-day-header h3 {
+        font-size: 18px;
     }
 }

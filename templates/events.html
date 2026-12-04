@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 
-{% block title %}Club Calendar{% endblock %}
+{% block title %}Calendar{% endblock %}
 
 {% block main %}
 <div class="ev-page">
@@ -128,11 +128,27 @@
         </form>
       </div>
 
-      <div class="ev-card">
-        <h2 class="ev-h"><span class="ev-step">3</span>Calendar</h2>
-        <div class="ev-nav"><button id="prev">‹</button><h3 id="mon"></h3><button id="next">›</button></div>
-        <div id="cal"></div>
-      </div>
+      <div class="ev-card pdf-export">
+
+    <h2 class="ev-h">
+        <span class="ev-step">3</span>Calendar
+    </h2>
+
+    <div class="ev-nav">
+        <button id="prev">‹</button>
+        <h3 id="mon"></h3>
+        <button id="next">›</button>
+    </div>
+
+    <div id="cal"></div>
+
+    <button type="button"
+            class="download-btn"
+            onclick="window.print()">
+        ↓ Download Calendar PDF
+    </button>
+
+</div>
 
       <div class="ev-card">
         <h2 class="ev-h">
