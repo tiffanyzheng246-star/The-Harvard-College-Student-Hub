@@ -1,15 +1,49 @@
+import os
 import csv
+import json
 import re
+import sqlite3
+from datetime import datetime
 from pathlib import Path
-from flask import Flask, jsonify, render_template, request
-from events_scraper import find_upcoming_events
+from flask import Flask, abort, jsonify, render_template, request
 
 # from helpers import apology, login_required, lookup, usd
 
 # Configure application
 app = Flask(__name__)
 
+# events code
 EVENTS_DATA = Path(app.root_path) / "data"
+EVENTS_DB = Path(app.root_path) / "events.db"
+
+@app.route("/events")
+def events_page():
+    return render_template("events.html")
+
+@app.route("/calculator")
+def calculator():
+    return render_template("calculator.html")
+
+
+def _events_run(sql, args=(), fetch=False):
+    """Run one SQL statement. Returns rows if fetch=True, else the new row id."""
+    con = sqlite3.connect(EVENTS_DB)
+    con.row_factory = sqlite3.Row
+    try:
+        cur = con.execute(sql, args)
+        rows = cur.fetchall() if fetch else None
+        con.commit()
+        return rows if fetch else cur.lastrowid
+    finally:
+        con.close()
+
+
+_events_run("CREATE TABLE IF NOT EXISTS ev_profiles (uid TEXT PRIMARY KEY, picks TEXT NOT NULL DEFAULT '[]')")
+_events_run("CREATE TABLE IF NOT EXISTS ev_groups (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, name TEXT NOT NULL, color TEXT NOT NULL)")
+_events_run("""CREATE TABLE IF NOT EXISTS ev_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,
+    start TEXT NOT NULL, location TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+    club TEXT NOT NULL, priority INTEGER NOT NULL DEFAULT 2, done INTEGER NOT NULL DEFAULT 0)""")
 
 
 def _events_read(path):
@@ -34,42 +68,115 @@ def _events_clubs():
     return clubs
 
 
+def _events_uid():
+    """Anonymous per-browser id sent by events.js. Swap for your login's user id if you add accounts."""
+    uid = request.headers.get("X-User", "")
+    if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", uid):
+        abort(400)
+    return uid
+
+
+def _events_valid_start(s):
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?", s):
+        return False
+    try:
+        datetime.strptime(s, "%Y-%m-%dT%H:%M" if "T" in s else "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+
+
+def _events_item(r):
+    return {"id": r["id"], "kind": r["kind"], "title": r["title"], "start": r["start"],
+            "location": r["location"], "description": r["description"], "club": r["club"],
+            "priority": r["priority"], "done": bool(r["done"])}
+
+
 @app.route("/events")
 def events_page():
     return render_template("events.html")
 
-@app.route("/calculator")
-def calculator():
-    return render_template("calculator.html")
 
-@app.route("/api/clubs")
-def api_clubs():
-    return jsonify(_events_clubs())
+@app.route("/api/state")
+def api_state():
+    uid = _events_uid()
+    prof = _events_run("SELECT picks FROM ev_profiles WHERE uid=?", (uid,), fetch=True)
+    picks = json.loads(prof[0]["picks"]) if prof else []
+    groups = [{"id": f"g{r['id']}", "name": r["name"], "color": r["color"]}
+              for r in _events_run("SELECT * FROM ev_groups WHERE uid=? ORDER BY id", (uid,), fetch=True)]
+    items = [_events_item(r) for r in _events_run("SELECT * FROM ev_items WHERE uid=? ORDER BY start", (uid,), fetch=True)]
+    return jsonify({"clubs": _events_clubs(), "picks": picks, "groups": groups, "items": items})
 
 
-@app.route("/api/events")
-def api_events():
-    # Keep manually curated events, then augment them with explicitly dated website events.
-    path = EVENTS_DATA / "events.csv"
-    club_id = request.args.get("club", "")
-    clubs = _events_clubs()
-    club = next((c for c in clubs if c["id"] == club_id), None)
-    if not club:
-        return jsonify([])
-    out = []
-    if path.exists():
-        names = {c["name"]: c["id"] for c in clubs}
-        for r in _events_read(path):
-            cid = names.get(r.get("club", "").strip()) or _events_slug(r.get("club", ""))
-            if cid == club_id and r.get("title") and r.get("start"):
-                out.append({
-                    "title": r["title"].strip(),
-                    "start": r["start"].strip().replace(" ", "T"),
-                    "end": (r.get("end") or "").strip().replace(" ", "T") or None,
-                    "location": (r.get("location") or "").strip(),
-                    "url": (r.get("link") or "").strip(),
-                    "kind": "Event",
-                })
-    if club["web"]:
-        out.extend(find_upcoming_events(club["web"]))
-    return jsonify(out)
+@app.route("/api/picks", methods=["PUT"])
+def api_picks():
+    uid = _events_uid()
+    data = request.get_json(silent=True) or {}
+    valid = {c["id"] for c in _events_clubs()}
+    picks = []
+    for p in (data.get("picks") or [])[:15]:
+        if isinstance(p, dict) and p.get("id") in valid and re.fullmatch(r"#[0-9a-fA-F]{6}", str(p.get("color", ""))):
+            picks.append({"id": p["id"], "color": p["color"]})
+    _events_run("INSERT INTO ev_profiles (uid, picks) VALUES (?, ?) "
+                "ON CONFLICT(uid) DO UPDATE SET picks=excluded.picks", (uid, json.dumps(picks)))
+    return jsonify(picks)
+
+
+@app.route("/api/groups", methods=["POST"])
+def api_group_add():
+    uid = _events_uid()
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name", "")).strip()[:60]
+    color = str(data.get("color", ""))
+    if not name or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        return jsonify({"error": "Give the group a name and a color."}), 400
+    gid = _events_run("INSERT INTO ev_groups (uid, name, color) VALUES (?, ?, ?)", (uid, name, color))
+    return jsonify({"id": f"g{gid}", "name": name, "color": color})
+
+
+@app.route("/api/groups/<gid>", methods=["DELETE"])
+def api_group_delete(gid):
+    uid = _events_uid()
+    m = re.fullmatch(r"g(\d+)", gid)
+    if not m:
+        abort(404)
+    _events_run("DELETE FROM ev_items WHERE uid=? AND club=?", (uid, gid))
+    _events_run("DELETE FROM ev_groups WHERE uid=? AND id=?", (uid, int(m.group(1))))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/items", methods=["POST"])
+def api_item_add():
+    uid = _events_uid()
+    d = request.get_json(silent=True) or {}
+    kind = d.get("kind")
+    title = str(d.get("title", "")).strip()[:120]
+    start = str(d.get("start", ""))
+    club = str(d.get("club", ""))
+    location = str(d.get("location", "")).strip()[:120] if kind == "event" else ""
+    description = str(d.get("description", "")).strip()[:300]
+    try:
+        priority = int(d.get("priority", 2))
+    except (TypeError, ValueError):
+        priority = 2
+    if kind not in ("event", "deadline") or not title or priority not in (1, 2, 3) or not _events_valid_start(start):
+        return jsonify({"error": "Please fill in a name and a valid date."}), 400
+    mine = {f"g{r['id']}" for r in _events_run("SELECT id FROM ev_groups WHERE uid=?", (uid,), fetch=True)}
+    if club not in mine and club not in {c["id"] for c in _events_clubs()}:
+        return jsonify({"error": "Pick a club or group first."}), 400
+    iid = _events_run(
+        "INSERT INTO ev_items (uid, kind, title, start, location, description, club, priority) VALUES (?,?,?,?,?,?,?,?)",
+        (uid, kind, title, start, location, description, club, priority))
+    return jsonify({"id": iid, "kind": kind, "title": title, "start": start, "location": location,
+                    "description": description, "club": club, "priority": priority, "done": False})
+
+
+@app.route("/api/items/<int:iid>", methods=["PATCH", "DELETE"])
+def api_item_edit(iid):
+    uid = _events_uid()
+    if request.method == "DELETE":
+        _events_run("DELETE FROM ev_items WHERE id=? AND uid=?", (iid, uid))
+    else:
+        d = request.get_json(silent=True) or {}
+        _events_run("UPDATE ev_items SET done=? WHERE id=? AND uid=?", (1 if d.get("done") else 0, iid, uid))
+    return jsonify({"ok": True})

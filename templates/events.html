@@ -1,17 +1,15 @@
-<!-- For Club Events --> 
 {% extends "layout.html" %}
 
-{% block title %}Club Events{% endblock %}
+{% block title %}Club Calendar{% endblock %}
 
 {% block main %}
 <div class="ev-page">
   <header class="ev-hero">
-    <h1>Harvard <span>Club Events</span></h1>
-    <p>Browse clubs by category, pick up to 15, and check their websites for dated events and deadlines.</p>
+    <h1>Club <span>Calendar</span></h1>
+    <p>Pick your clubs (or make your own groups), add events and deadlines, and see them color-coded on the calendar and in your to-do list.</p>
     <div class="ev-stats">
-      <span class="ev-stat"><b id="statClubs">–</b> clubs</span>
-      <span class="ev-stat"><b id="statSites">–</b> with websites</span>
-      <span class="ev-stat">Pick up to <b>15</b></span>
+      <span class="ev-stat"><b id="statClubs">0</b> / 15 clubs picked</span>
+      <span class="ev-stat"><b id="statOpen">0</b> open to-dos</span>
     </div>
   </header>
 
@@ -20,35 +18,80 @@
   <div class="ev-grid">
     <div>
       <div class="ev-card">
-        <h2 class="ev-h"><span class="ev-step">1</span>Choose clubs</h2>
-        <input type="search" id="q" placeholder="Search clubs…">
-        <div class="ev-count"><b id="n">0</b> / 15 selected</div>
-        <div class="ev-chips" id="chips"></div>
+        <h2 class="ev-h"><span class="ev-step">1</span>My clubs &amp; groups</h2>
+        <input type="search" id="q" placeholder="Search all Harvard clubs…">
+        <div class="ev-count"><b id="n">0</b> / 15 clubs picked</div>
         <div id="sel" hidden></div>
         <div id="clubs"></div>
-        <button class="ev-btn" id="go" disabled>Show events</button>
-        <div class="ev-note" id="src"></div>
+        <details class="ev-details">
+          <summary>＋ Create your own group</summary>
+          <input type="text" id="gname" maxlength="60" placeholder="Group name (e.g. Study group)">
+          <div class="ev-swatches" id="gcolors"></div>
+          <button class="ev-btn ev-btn-sm" id="gadd" type="button">Create group</button>
+        </details>
       </div>
     </div>
+
     <div>
       <div class="ev-card">
-        <h2 class="ev-h"><span class="ev-step">2</span>Calendar</h2>
+        <h2 class="ev-h"><span class="ev-step">2</span>Add to calendar</h2>
+        <form id="iform">
+          <div class="ev-seg" id="kind">
+            <button type="button" data-k="event" class="on">Event</button>
+            <button type="button" data-k="deadline">Deadline</button>
+          </div>
+          <div class="ev-row">
+            <label class="ev-f ev-wide">Name
+              <input id="title" maxlength="120" required placeholder="e.g. General meeting">
+            </label>
+            <label class="ev-f ev-wide">Club or group
+              <select id="club" required></select>
+            </label>
+            <label class="ev-f">Date
+              <input type="date" id="date" required>
+            </label>
+            <label class="ev-f">Time (optional)
+              <input type="time" id="time">
+            </label>
+            <label class="ev-f ev-wide" id="locwrap">Location
+              <input id="loc" maxlength="120" placeholder="e.g. Smith Campus Center">
+            </label>
+            <label class="ev-f ev-wide">Description (optional)
+              <textarea id="desc" maxlength="300" rows="2" placeholder="A short note…"></textarea>
+            </label>
+            <label class="ev-f">Priority
+              <select id="prio">
+                <option value="1">High</option>
+                <option value="2" selected>Normal</option>
+                <option value="3">Low</option>
+              </select>
+            </label>
+          </div>
+          <div class="ev-err" id="ferr"></div>
+          <button class="ev-btn" id="add" type="submit">Add event</button>
+        </form>
+      </div>
+
+      <div class="ev-card">
+        <h2 class="ev-h"><span class="ev-step">3</span>Calendar</h2>
         <div class="ev-nav"><button id="prev">‹</button><h3 id="mon"></h3><button id="next">›</button></div>
         <div id="cal"></div>
       </div>
+
       <div class="ev-card">
-        <h2 class="ev-h"><span class="ev-step">3</span><span id="lh">Upcoming events &amp; deadlines</span></h2>
-        <div id="events"><div class="ev-empty">Select clubs and press “Show events”.</div></div>
+        <h2 class="ev-h">
+          <span class="ev-step">4</span><span id="lh">To-do list</span>
+          <div class="ev-seg ev-seg-sm" id="sort">
+            <button type="button" data-s="prio" class="on">Priority</button>
+            <button type="button" data-s="date">Date</button>
+          </div>
+        </h2>
+        <button class="ev-linkbtn" id="clear" type="button" hidden>← Show all days</button>
+        <div id="todo"></div>
       </div>
     </div>
   </div>
 </div>
 
-<script>
-  window.EVENTS_API = {
-    clubs:  "{{ url_for('api_clubs') }}",
-    events: "{{ url_for('api_events') }}"
-  };
-</script>
 <script src="{{ url_for('static', filename='events.js') }}"></script>
 {% endblock %}
