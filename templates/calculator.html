@@ -6,7 +6,7 @@
 
 {% block main %}
 
-    <h1>Course Grades</h1>
+    <h1 class="calculator-page-title">GPA Calculator</h1>
 
     <!-- ========== SECTION 1: COURSE GRADES ========== -->
     <section id="courses-section">
@@ -57,13 +57,26 @@
         </div>
     </section>
 
-    <!-- ========== SECTION 3: GRADE CAP ========== -->
-    <section id="grade-cap">
-        <h2>Grade Cap</h2>
-        <p>Input your class size to find out how many A's there will be</p>
-        <!-- TODO later: class size input, button -->
-        <p id="grade-cap-result"></p>
-    </section>
+   <!-- ========== SECTION 3: GRADE CAP ========== -->
+<section id="grade-cap">
+    <h2>Grade Cap Calculator</h2>
+    <p>Enter the number of students enrolled to calculate the maximum number of A grades.</p>
+
+    <label for="class-size">Number of students enrolled:</label>
+    <input
+        type="number"
+        id="class-size"
+        min="1"
+        step="1"
+        placeholder="e.g. 50"
+    >
+
+    <button type="button" id="calculate-grade-cap">
+        Calculate A Grade Cap
+    </button>
+
+    <p id="grade-cap-result" aria-live="polite"></p>
+</section>
 
     <!-- ================================================================
          TEMPLATES
@@ -78,7 +91,7 @@
 
             <label>
                 Course Name
-                <input type="text" class="course-name" placeholder="cs50">
+                <input type="text" class="course-name" placeholder=" ">
             </label>
 
             <label>
@@ -138,7 +151,7 @@
                 <label>
                     Assignment Category
                     <input type="text" class="category-name"
-                        placeholder="Problem Sets">
+                        placeholder="e.i. Problem Sets">
                 </label>
 
                 <label>
@@ -176,19 +189,19 @@
                 <label>
                     Assignment Name
                     <input type="text" class="item-name"
-                        placeholder="Problem Set 1">
+                        placeholder="e.i. Problem Set 1">
                 </label>
 
                 <label>
                     Points earned
                     <input type="number" class="item-earned"
-                        min="0" step="any" placeholder="43">
+                        min="0" step="any" placeholder="e.i. 43">
                 </label>
 
                 <label>
                     Total points possible
                     <input type="number" class="item-possible"
-                        min="0.01" step="any" placeholder="50">
+                        min="0.01" step="any" placeholder="e.i. 50">
                 </label>
 
                 <span class="item-percent"></span>

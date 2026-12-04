@@ -1,0 +1,195 @@
+/* =========================================================
+   GPA CALCULATOR — PAGE STYLING
+   Scoped to the calculator page so Events and Scheduler
+   styles remain unaffected.
+   ========================================================= */
+
+body:has(#courses-section) {
+    background: #f0efe9;
+    color: #353831;
+    font-family: "Nunito", sans-serif;
+    position: relative;
+    isolation: isolate;
+}
+
+/* Decorative background blobs */
+body:has(#courses-section)::before,
+body:has(#courses-section)::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    border-radius: 50%;
+    filter: blur(2px);
+    pointer-events: none;
+}
+
+body:has(#courses-section)::before {
+    width: 300px;
+    height: 300px;
+    background: #dce5d5;
+    top: 100px;
+    right: -100px;
+    opacity: 0.65;
+}
+
+body:has(#courses-section)::after {
+    width: 240px;
+    height: 240px;
+    background: #eadfd2;
+    bottom: 30px;
+    left: -100px;
+    opacity: 0.65;
+}
+
+/* Main calculator layout */
+body:has(#courses-section) main {
+    width: min(1050px, 92%);
+    margin: 35px auto 70px;
+}
+
+body:has(#courses-section) h1 {
+    font-family: "Amatic SC", cursive;
+    font-size: 3.5rem;
+    margin-bottom: 25px;
+}
+
+body:has(#courses-section) h2 {
+    font-family: "Gaegu", cursive;
+    font-size: 2rem;
+    margin-top: 0;
+    margin-bottom: 12px;
+}
+
+body:has(#courses-section) h3 {
+    font-family: "Gaegu", cursive;
+    font-size: 1.5rem;
+}
+
+/* Main sections */
+#courses-section,
+#cumulative-section,
+#grade-cap {
+    background: #fffefa;
+    border: 1px solid #e3e1d8;
+    border-radius: 22px;
+    padding: 28px;
+    margin-bottom: 28px;
+    box-shadow: 0 5px 18px rgba(70, 75, 60, 0.07);
+}
+
+/* Individual course cards */
+.course-card {
+    background: #f8f8f2;
+    border: 1px solid #dfe4d8;
+    border-radius: 18px;
+    padding: 22px;
+    margin: 20px 0;
+}
+
+/* Category blocks */
+.category-block {
+    background: #fffefa;
+    border: 1px solid #e4e2d9;
+    border-radius: 14px;
+    padding: 16px;
+    margin: 14px 0;
+}
+
+.category-block summary,
+.item-row summary {
+    cursor: pointer;
+    font-weight: 700;
+    padding: 5px;
+}
+
+.item-row {
+    background: #f4f3ed;
+    border-radius: 12px;
+    padding: 12px;
+    margin: 10px 0;
+}
+
+/* Labels and inputs */
+body:has(#courses-section) label {
+    display: inline-block;
+    margin: 8px 6px 8px 0;
+    font-weight: 600;
+}
+
+body:has(#courses-section) input {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #c9cec1;
+    border-radius: 9px;
+    background: #fff;
+    color: #353831;
+    font: inherit;
+    margin: 4px 8px 8px 0;
+}
+
+body:has(#courses-section) input:focus {
+    outline: 2px solid #9caf91;
+    border-color: #829879;
+}
+
+/* Buttons */
+body:has(#courses-section) button {
+    background: #dce5d5;
+    color: #344332;
+    border: 1px solid #c5d2bc;
+    border-radius: 20px;
+    padding: 9px 17px;
+    margin: 6px 5px 6px 0;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+body:has(#courses-section) button:hover {
+    background: #cbd9c2;
+    transform: translateY(-1px);
+}
+
+/* Remove buttons */
+body:has(#courses-section) .remove-course,
+body:has(#courses-section) .remove-category,
+body:has(#courses-section) .remove-item {
+    background: #f1ded8;
+    border-color: #e7c9c0;
+    color: #754b43;
+}
+
+/* Results */
+body:has(#courses-section) .course-percent,
+body:has(#courses-section) .course-letter,
+body:has(#courses-section) .course-gpa-points,
+body:has(#courses-section) .category-average,
+body:has(#courses-section) .weight-total {
+    font-weight: 700;
+    color: #536b4d;
+}
+
+/* Small screens */
+@media (max-width: 650px) {
+    body:has(#courses-section) main {
+        width: 94%;
+        margin-top: 20px;
+    }
+
+    #courses-section,
+    #cumulative-section,
+    #grade-cap {
+        padding: 18px;
+    }
+
+    .course-card {
+        padding: 15px;
+    }
+
+    body:has(#courses-section) input {
+        width: 100%;
+        margin-bottom: 10px;
+    }
+}

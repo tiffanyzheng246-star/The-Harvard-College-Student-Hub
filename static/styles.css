@@ -651,3 +651,9 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
         transition: none !important;
     }
 }
+
+/* GPA Calculator page heading */
+.calculator-page-title {
+    font-family: var(--font-hand);
+    font-weight: 700;
+}

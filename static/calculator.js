@@ -222,10 +222,18 @@ function neededScore(categories, targetPercent)
 }
 
 // GRADE CAP.
-// Input: classSize. Output: max number of A-range grades,
-// using GRADE_CAP. Test small, medium, and large classes.
-function maxAGrades(classSize) {
-    // TODO
+function maxAGrades(classSize) 
+{
+    if (!Number.isInteger(classSize) || classSize < 1) 
+        {
+            return null;
+        }
+
+    return Math.min
+    (
+        classSize,
+        Math.floor(0.20 * classSize + 4)
+    );
 }
 
 
@@ -895,10 +903,35 @@ function handleItemInput(event) {
         }
 }
 
+function handleGradeCap() 
+{
+    const classSize = Number(
+        document.querySelector("#class-size").value
+    );
+
+    const result = document.querySelector("#grade-cap-result");
+
+    if (
+        document.querySelector("#class-size").value.trim() === "" ||
+        !Number.isInteger(classSize) ||
+        classSize < 1
+    ) {
+        result.textContent = "Please enter a valid class size.";
+        return;
+    }
+
+    const maxA = maxAGrades(classSize);
+
+    result.textContent =
+        `For a class of ${classSize} students, the maximum number of A grades is ${maxA}.`;
+}
 
 // ---------- 8. STARTUP ----------
 function init() 
 {
+    document.querySelector("#calculate-grade-cap")
+    .addEventListener("click", handleGradeCap);
+
     const courseList = document.getElementById("course-list");
 
     const addCourseButton =
