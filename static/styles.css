@@ -657,3 +657,75 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
     font-family: var(--font-hand);
     font-weight: 700;
 }
+
+
+/* ---------- 14. PDF Export ---------- */
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  html, body {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide everything unrelated to the export */
+  body *:not(.pdf-export):not(.pdf-export *):not(:has(.pdf-export)) {
+    display: none !important;
+  }
+
+  /* Remove layout restrictions from parent containers */
+  body *:has(.pdf-export) {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+
+  /* Expand the printable section */
+  .pdf-export {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* Hide navigation and download controls */
+  .download-btn,
+  #ssDownload,
+  #prev,
+  #next {
+    display: none !important;
+  }
+
+  /* Smart schedule layout */
+  #ssCalendar {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .ss-stats {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+
+  .ss-day,
+  .ss-block,
+  .ev-day {
+    break-inside: avoid;
+  }
+}
