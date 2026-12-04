@@ -6,7 +6,7 @@
 <div class="ev-page">
   <header class="ev-hero">
     <h1>Club <span>Calendar</span></h1>
-    <p>Pick your clubs (or make your own groups), add events and deadlines, and see them color-coded on the calendar and in your to-do list.</p>
+    <p>Pick your clubs (or make your own groups), track where you stand with each one, add events and deadlines, and see them color-coded on the calendar and in your to-do list.</p>
     <div class="ev-stats">
       <span class="ev-stat"><b id="statClubs">0</b> / 15 clubs picked</span>
       <span class="ev-stat"><b id="statOpen">0</b> open to-dos</span>
@@ -21,6 +21,7 @@
         <h2 class="ev-h"><span class="ev-step">1</span>My clubs &amp; groups</h2>
         <input type="search" id="q" placeholder="Search all Harvard clubs…">
         <div class="ev-count"><b id="n">0</b> / 15 clubs picked</div>
+        <div class="ev-sfilter" id="sfilter" hidden></div>
         <div id="sel" hidden></div>
         <div id="clubs"></div>
         <details class="ev-details">
@@ -50,14 +51,11 @@
             <label class="ev-f">Date
               <input type="date" id="date" required>
             </label>
-            <label class="ev-f">Time (optional)
+            <label class="ev-f"><span id="tl">Start time (optional)</span>
               <input type="time" id="time">
             </label>
-            <label class="ev-f ev-wide" id="locwrap">Location
-              <input id="loc" maxlength="120" placeholder="e.g. Smith Campus Center">
-            </label>
-            <label class="ev-f ev-wide">Description (optional)
-              <textarea id="desc" maxlength="300" rows="2" placeholder="A short note…"></textarea>
+            <label class="ev-f" id="endwrap">End time (optional)
+              <input type="time" id="etime">
             </label>
             <label class="ev-f">Priority
               <select id="prio">
@@ -65,6 +63,12 @@
                 <option value="2" selected>Normal</option>
                 <option value="3">Low</option>
               </select>
+            </label>
+            <label class="ev-f ev-wide" id="locwrap">Location
+              <input id="loc" maxlength="120" placeholder="e.g. Smith Campus Center">
+            </label>
+            <label class="ev-f ev-wide">Description (optional)
+              <textarea id="desc" maxlength="300" rows="2" placeholder="A short note…"></textarea>
             </label>
           </div>
           <div class="ev-err" id="ferr"></div>
@@ -88,6 +92,18 @@
         </h2>
         <button class="ev-linkbtn" id="clear" type="button" hidden>← Show all days</button>
         <div id="todo"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- schedule-conflict warning -->
+  <div class="ev-modal" id="modal" hidden>
+    <div class="ev-modal-box" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+      <h3 id="mtitle">⚠ Schedule conflict</h3>
+      <div id="mbody"></div>
+      <div class="ev-modal-actions">
+        <button class="ev-btn ev-btn-ghost" id="mcancel" type="button">Cancel</button>
+        <button class="ev-btn" id="mok" type="button">Add anyway</button>
       </div>
     </div>
   </div>

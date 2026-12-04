@@ -1,7 +1,8 @@
-/* Club calendar: pick clubs, create groups, add events/deadlines, see them on a calendar + to-do list. */
+/* Club calendar: pick clubs, track status, add events/deadlines, detect conflicts, calendar + to-do list. */
 const MAX = 15;
 const PALETTE = ['#a51c30','#2a6f97','#2d8a5a','#c77d0a','#7b4fa8','#d0475f','#177e89','#8a6d3b','#4361ee','#b5446e','#5f7a1f','#c1440e','#3d6b8e','#8e3b8f','#5c5c5c'];
 const PR = {1:'High', 2:'Normal', 3:'Low'};
+const STATUS = {interested:'Interested', applying:'Applying', in:'Currently in', out:'Rejected / dropped'};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -20,13 +21,14 @@ async function api(method, url, body) {
 }
 
 /* ---------- state ---------- */
-let CLUBS = [], picks = [], groups = [], items = [];
-let activeCat = 'All', kind = 'event', sortBy = 'prio', view = new Date(), selDay = null, gcolor = null, gchosen = false;
+let CLUBS = [], picks = [], groups = [], items = [], statuses = {}, CONF = {};
+let activeCat = 'All', statusFilter = 'all', kind = 'event', sortBy = 'prio', view = new Date(), selDay = null, gcolor = null, gchosen = false;
 view.setDate(1);
 
 const clubById = id => CLUBS.find(c => c.id === id) || groups.find(g => g.id === id);
 const nameOf = id => (clubById(id) || {name: 'Unknown'}).name;
 const colorOf = id => (picks.find(p => p.id === id) || groups.find(g => g.id === id) || {}).color || '#8a8a8a';
+const statusOf = id => statuses[id] || (id.startsWith('g') ? 'in' : 'interested');
 const usedColors = () => new Set([...picks.map(p => p.color), ...groups.map(g => g.color)]);
 const nextColor = () => PALETTE.find(c => !usedColors().has(c)) || PALETTE[0];
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
@@ -38,15 +40,52 @@ function parse(s) {
   const [d, t] = s.split('T'); const [y, m, da] = d.split('-').map(Number); const [h, mi] = (t || '00:00').split(':').map(Number);
   return new Date(y, m - 1, da, h, mi);
 }
-const prep = it => { it.d = parse(it.start); return it; };
+const prep = it => { it.d = parse(it.start); it.e = it.end ? parse(it.end) : null; return it; };
 const hasTime = it => it.start.includes('T');
 const same = (a, b) => ymd(a) === ymd(b);
+const tm = d => d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+const tr = ov => tm(ov[0]) + ' – ' + tm(ov[1]);
 function fmt(it) {
   const day = it.d.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
-  return hasTime(it) ? day + ' · ' + it.d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) : day;
+  return hasTime(it) ? day + ' · ' + tm(it.d) + (it.e ? ' – ' + tm(it.e) : '') : day;
 }
 
-/* ---------- step 1: clubs & groups ---------- */
+/* ---------- conflicts ----------
+   Only timed events can conflict. No end time = assumed 1 hour. Done items and deadlines are ignored.
+   Winner of a conflict = higher priority (High beats Normal beats Low); if tied, the one added later. */
+function span(it) {
+  if (it.kind !== 'event' || !hasTime(it) || it.done) return null;
+  return [it.d, it.e || new Date(it.d.getTime() + 36e5)];
+}
+const beats = (a, b) => a.priority < b.priority || (a.priority === b.priority && a.id > b.id);
+function overlap(a, b) {
+  const x = span(a), y = span(b); if (!x || !y) return null;
+  const s = new Date(Math.max(x[0], y[0])), e = new Date(Math.min(x[1], y[1]));
+  return s < e ? [s, e] : null;
+}
+const conflictsFor = it => items.filter(o => o.id !== it.id).map(o => ({o, ov: overlap(it, o)})).filter(c => c.ov);
+function computeConflicts() {
+  CONF = {};
+  items.forEach(it => { const c = conflictsFor(it); if (c.length) CONF[it.id] = c; });
+}
+const isWinner = it => !!CONF[it.id] && CONF[it.id].every(c => beats(it, c.o));
+
+function askConflict(tmp, hits) {
+  $('mbody').innerHTML = `<p>“${esc(tmp.title)}” (${esc(fmt(tmp))}) overlaps with:</p>` + hits.map(h =>
+    `<div class="ev-cf"><b>${esc(h.o.title)}</b>${esc(nameOf(h.o.club))} · ${esc(fmt(h.o))}<br>Overlap: <strong>${tr(h.ov)}</strong><br>${
+      beats(tmp, h.o) ? 'The new event would take priority.' : 'The existing event keeps priority.'}</div>`).join('')
+    + '<p>If you add it anyway, both stay on your calendar. The higher-priority event gets a bold outline (if tied, the one added later).</p>';
+  $('modal').hidden = false; $('mok').focus();
+  return new Promise(res => {
+    const onKey = ev => { if (ev.key === 'Escape') done(false); };
+    const done = v => { $('modal').hidden = true; $('mok').onclick = $('mcancel').onclick = null; document.removeEventListener('keydown', onKey); res(v); };
+    $('mok').onclick = () => done(true); $('mcancel').onclick = () => done(false);
+    document.addEventListener('keydown', onKey);
+  });
+}
+$('modal').onclick = e => { if (e.target === $('modal')) $('mcancel').click(); };
+
+/* ---------- step 1: clubs, groups, status labels ---------- */
 function renderTabs() {
   const counts = {}; CLUBS.forEach(c => counts[c.cat] = (counts[c.cat] || 0) + 1);
   const cats = ['All', ...Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b))];
@@ -66,15 +105,33 @@ function renderPicker() {
   $('n').textContent = picks.length; $('statClubs').textContent = picks.length;
 }
 function renderSel() {
-  const rows = [
+  let rows = [
     ...picks.map(p => { const c = CLUBS.find(x => x.id === p.id); return c && {id: p.id, name: c.name, color: p.color, web: c.web, group: false}; }),
     ...groups.map(g => ({id: g.id, name: g.name, color: g.color, web: '', group: true}))
   ].filter(Boolean);
-  $('sel').hidden = !rows.length;
-  $('sel').innerHTML = rows.map(r => `<div class="ev-si"><span class="ev-dot" style="background:${r.color}"></span><div class="ev-grow"><b>${esc(r.name)}</b>${r.group ? ' <span class="ev-tag">group</span>' : ''}<br>${
-    r.group ? '<span class="ev-no">Your own group</span>' : (r.web ? `<a href="${esc(r.web)}" target="_blank" rel="noopener">${esc(host(r.web))}</a>` : '<span class="ev-no">No website found right now</span>')
-  }</div><button class="ev-x" data-id="${esc(r.id)}" data-g="${r.group ? 1 : 0}" title="Remove">×</button></div>`).join('');
+  const counts = {}; rows.forEach(r => counts[statusOf(r.id)] = (counts[statusOf(r.id)] || 0) + 1);
+  $('sfilter').hidden = !rows.length;
+  $('sfilter').innerHTML = [['all', 'All', rows.length], ...Object.entries(STATUS).map(([k, v]) => [k, v, counts[k] || 0])]
+    .map(([k, v, n]) => `<button type="button" class="ev-fchip${statusFilter === k ? ' on' : ''}" data-s="${k}">${v} ${n}</button>`).join('');
+  $('sfilter').querySelectorAll('.ev-fchip').forEach(b => b.onclick = () => { statusFilter = b.dataset.s; renderSel(); });
+  if (statusFilter !== 'all') rows = rows.filter(r => statusOf(r.id) === statusFilter);
+  $('sel').hidden = !rows.length && statusFilter === 'all';
+  if (!rows.length) { $('sel').innerHTML = '<div class="ev-empty">Nothing with this label yet.</div>'; return; }
+  $('sel').innerHTML = rows.map(r => {
+    const st = statusOf(r.id);
+    return `<div class="ev-si${st === 'out' ? ' is-out' : ''}"><span class="ev-dot" style="background:${r.color}"></span><div class="ev-grow"><b>${esc(r.name)}</b>${r.group ? ' <span class="ev-tag">group</span>' : ''}<br>${
+      r.group ? '<span class="ev-no">Your own group</span>' : (r.web ? `<a href="${esc(r.web)}" target="_blank" rel="noopener">${esc(host(r.web))}</a>` : '<span class="ev-no">No website found right now</span>')
+    }<div class="ev-sline"><select class="ev-status s-${st}" data-id="${esc(r.id)}" aria-label="Status">${
+      Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === st ? ' selected' : ''}>${v}</option>`).join('')}</select></div></div>
+    <button class="ev-x" data-id="${esc(r.id)}" data-g="${r.group ? 1 : 0}" title="Remove">×</button></div>`;
+  }).join('');
   $('sel').querySelectorAll('.ev-x').forEach(b => b.onclick = () => removeRow(b.dataset.id, b.dataset.g === '1'));
+  $('sel').querySelectorAll('.ev-status').forEach(s => s.onchange = () => setStatus(s.dataset.id, s.value));
+}
+async function setStatus(id, status) {
+  const old = statuses[id]; statuses[id] = status; renderPicker();
+  try { await api('PUT', '/api/status', {club: id, status}); }
+  catch (e) { if (old) statuses[id] = old; else delete statuses[id]; renderPicker(); alert(e.message); }
 }
 const savePicks = () => api('PUT', '/api/picks', {picks});
 async function togglePick(id) {
@@ -89,7 +146,7 @@ async function removeRow(id, isGroup) {
     if (isGroup) {
       if (!confirm(n ? `Delete this group and its ${n} event(s)/deadline(s)?` : 'Delete this group?')) return;
       await api('DELETE', '/api/groups/' + id);
-      groups = groups.filter(g => g.id !== id); items = items.filter(i => i.club !== id);
+      groups = groups.filter(g => g.id !== id); items = items.filter(i => i.club !== id); delete statuses[id];
     } else {
       if (n) { alert('This club still has events or deadlines. Delete them in the to-do list first, then remove the club.'); return; }
       picks = picks.filter(p => p.id !== id); await savePicks();
@@ -112,7 +169,10 @@ async function addGroup() {
 /* ---------- step 2: add form ---------- */
 function renderFormClubs() {
   const sel = $('club'), cur = sel.value;
-  const opts = [...picks.map(p => ({id: p.id, name: nameOf(p.id)})), ...groups.map(g => ({id: g.id, name: g.name + ' (group)'}))];
+  const opts = [
+    ...picks.map(p => ({id: p.id, name: nameOf(p.id) + (statusOf(p.id) === 'out' ? ' (rejected/dropped)' : '')})),
+    ...groups.map(g => ({id: g.id, name: g.name + ' (group)'}))
+  ];
   sel.innerHTML = opts.length
     ? '<option value="">Choose a club or group…</option>' + opts.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')
     : '<option value="">Pick a club or create a group first</option>';
@@ -121,20 +181,31 @@ function renderFormClubs() {
 const segOn = (id, btn) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
 $('kind').querySelectorAll('button').forEach(b => b.onclick = () => {
   kind = b.dataset.k; segOn('kind', b);
-  $('locwrap').hidden = kind !== 'event'; $('add').textContent = kind === 'event' ? 'Add event' : 'Add deadline';
+  const ev = kind === 'event';
+  $('locwrap').hidden = !ev; $('endwrap').hidden = !ev;
+  $('tl').textContent = ev ? 'Start time (optional)' : 'Due time (optional)';
+  $('add').textContent = ev ? 'Add event' : 'Add deadline';
 });
 $('iform').onsubmit = async e => {
   e.preventDefault();
   const err = $('ferr'); err.textContent = ''; err.className = 'ev-err';
-  const time = $('time').value;
-  const body = {kind, title: $('title').value.trim(), club: $('club').value, start: $('date').value + (time ? 'T' + time : ''),
-                location: kind === 'event' ? $('loc').value.trim() : '', description: $('desc').value.trim(), priority: +$('prio').value};
+  const date = $('date').value, time = $('time').value, etime = kind === 'event' ? $('etime').value : '';
+  if (etime && !time) { err.textContent = 'Add a start time too, or clear the end time.'; return; }
+  if (etime && etime <= time) { err.textContent = 'The end time must be after the start time.'; return; }
+  const body = {kind, title: $('title').value.trim(), club: $('club').value, start: date + (time ? 'T' + time : ''),
+                end: etime ? date + 'T' + etime : '', location: kind === 'event' ? $('loc').value.trim() : '',
+                description: $('desc').value.trim(), priority: +$('prio').value};
   if (!body.club) { err.textContent = 'Pick a club or create a group first.'; return; }
   $('add').disabled = true;
   try {
+    if (kind === 'event' && time) {   // warn about overlaps before adding
+      const tmp = prep({id: Math.max(0, ...items.map(i => i.id)) + 1, kind, title: body.title, start: body.start, end: body.end, club: body.club, priority: body.priority, done: false});
+      const hits = conflictsFor(tmp);
+      if (hits.length && !(await askConflict(tmp, hits))) { $('add').disabled = false; return; }
+    }
     const it = prep(await api('POST', '/api/items', body));
     items.push(it); view = new Date(it.d.getFullYear(), it.d.getMonth(), 1); selDay = null;
-    $('title').value = ''; $('desc').value = ''; $('loc').value = '';
+    $('title').value = ''; $('desc').value = ''; $('loc').value = ''; $('etime').value = '';
     err.textContent = 'Added to your calendar and to-do list.'; err.className = 'ev-err ok';
     renderCal(); renderTodo();
   } catch (x) { err.textContent = x.message; }
@@ -143,12 +214,13 @@ $('iform').onsubmit = async e => {
 
 /* ---------- step 3: calendar ---------- */
 const pill = it => {
-  const c = colorOf(it.club), d = it.done ? ' done' : '';
-  return it.kind === 'event'
-    ? `<div class="ev-pill${d}" style="background:${c}">${esc(it.title)}</div>`
-    : `<div class="ev-pill ev-due${d}" style="border-color:${c};color:${c}">⚑ ${esc(it.title)}</div>`;
+  const c = colorOf(it.club), d = it.done ? ' done' : '', cf = CONF[it.id];
+  if (it.kind !== 'event') return `<div class="ev-pill ev-due${d}" style="border-color:${c};color:${c}">⚑ ${esc(it.title)}</div>`;
+  const tip = cf ? ` title="${esc('Overlaps ' + cf.map(x => x.o.title + ' (' + tr(x.ov) + ')').join('; '))}"` : '';
+  return `<div class="ev-pill${d}${isWinner(it) ? ' ev-win' : ''}"${tip} style="background:${c}">${cf ? '⚠ ' : ''}${esc(it.title)}</div>`;
 };
 function renderCal() {
+  computeConflicts();
   $('mon').textContent = view.toLocaleDateString('en-US', {month: 'long', year: 'numeric'});
   let html = ['S','M','T','W','T','F','S'].map(d => `<div class="ev-dow">${d}</div>`).join('');
   const start = new Date(view); start.setDate(1 - view.getDay()); const today = new Date();
@@ -169,19 +241,21 @@ function renderCal() {
 /* ---------- step 4: to-do list ---------- */
 function row(it) {
   const c = colorOf(it.club), end = new Date(it.d); if (!hasTime(it)) end.setHours(23, 59, 59);
-  const late = !it.done && end < new Date();
-  return `<div class="ev-item${it.done ? ' done' : ''}">
+  const late = !it.done && end < new Date(), cf = CONF[it.id] || [], win = isWinner(it);
+  return `<div class="ev-item${it.done ? ' done' : ''}${win ? ' ev-win' : ''}">
     <input type="checkbox" class="ev-check" data-id="${it.id}" ${it.done ? 'checked' : ''} aria-label="Mark done">
     <div class="ev-bar" style="background:${c}"></div>
     <div class="ev-grow">
-      <div class="ev-t">${esc(it.title)} <span class="ev-tag" style="background:${c}">${it.kind === 'event' ? 'Event' : 'Deadline'}</span> <span class="ev-pr p${it.priority}">${PR[it.priority]}</span>${late ? ' <span class="ev-late">Overdue</span>' : ''}</div>
+      <div class="ev-t">${esc(it.title)} <span class="ev-tag" style="background:${c}">${it.kind === 'event' ? 'Event' : 'Deadline'}</span> <span class="ev-pr p${it.priority}">${PR[it.priority]}</span>${win ? ' <span class="ev-tag ev-top">Takes priority</span>' : ''}${late ? ' <span class="ev-late">Overdue</span>' : ''}</div>
       <div class="ev-m"><span class="ev-dot" style="background:${c}"></span>${esc(nameOf(it.club))} · ${esc(fmt(it))}${it.location ? ' · ' + esc(it.location) : ''}</div>
+      ${cf.map(x => `<div class="ev-conf">⚠ Overlaps “${esc(x.o.title)}” (${esc(nameOf(x.o.club))}) · ${tr(x.ov)}</div>`).join('')}
       ${it.description ? `<div class="ev-d">${esc(it.description)}</div>` : ''}
     </div>
     <button class="ev-x" data-id="${it.id}" title="Delete">×</button>
   </div>`;
 }
 function renderTodo() {
+  computeConflicts();
   let list = items.slice();
   if (selDay) list = list.filter(it => same(it.d, selDay));
   list.sort((a, b) => (a.done - b.done) || (sortBy === 'prio' ? (a.priority - b.priority) || (a.d - b.d) : (a.d - b.d) || (a.priority - b.priority)));
@@ -216,5 +290,5 @@ $('date').value = ymd(new Date());
 
 renderAll();
 api('GET', '/api/state').then(s => {
-  CLUBS = s.clubs; picks = s.picks; groups = s.groups; items = s.items.map(prep); renderAll();
+  CLUBS = s.clubs; picks = s.picks; groups = s.groups; items = s.items.map(prep); statuses = s.statuses || {}; renderAll();
 }).catch(e => { $('clubs').innerHTML = `<div class="ev-empty">Couldn't load: ${esc(e.message)}</div>`; });

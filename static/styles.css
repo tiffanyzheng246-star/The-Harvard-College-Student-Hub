@@ -100,6 +100,30 @@
 .ev-late{font:700 11px system-ui,sans-serif;color:#b3261e}
 .ev-empty{color:var(--ev-mute);font:14px system-ui,sans-serif;padding:22px 0;text-align:center}
 @media(max-width:560px){.ev-page{padding:22px 14px}.ev-hero h1{font-size:28px}.ev-day{min-height:58px}.ev-pill{font-size:0;height:6px;padding:0}}
+/* ---- conflicts, end times and status labels ---- */
+.ev-modal{position:fixed;inset:0;background:rgba(36,27,28,.5);display:grid;place-items:center;z-index:1000;padding:16px}
+.ev-modal-box{background:var(--ev-card);border-radius:18px;padding:24px;max-width:480px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:90vh;overflow:auto}
+.ev-modal-box h3{margin:0 0 12px;font:700 20px Georgia,serif}
+.ev-modal-box p{margin:0 0 10px;font:14px system-ui,sans-serif;color:var(--ev-mute)}
+.ev-cf{border:1px solid var(--ev-line);border-left:4px solid #d98200;border-radius:10px;padding:10px 12px;margin-bottom:8px;font:13px system-ui,sans-serif;background:#fffaf0}
+.ev-cf b{display:block;font-size:14px}
+.ev-modal-actions{display:flex;gap:10px;margin-top:16px}
+.ev-modal-actions .ev-btn{margin-top:0}
+.ev-btn-ghost{background:var(--ev-card);color:var(--ev-ink);border:1px solid var(--ev-line);box-shadow:none}
+.ev-conf{font:12px system-ui,sans-serif;color:#9a5b00;margin-top:4px}
+.ev-pill.ev-win{outline:2px solid var(--ev-ink);outline-offset:1px;font-weight:700}
+.ev-item.ev-win{outline:2.5px solid var(--ev-ink);outline-offset:2px;border-radius:12px;padding:12px;margin:6px 0}
+.ev-top{background:var(--ev-ink)}
+.ev-sfilter{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.ev-fchip{border:1px solid var(--ev-line);background:var(--ev-card);color:var(--ev-mute);font:600 11px system-ui,sans-serif;padding:4px 10px;border-radius:99px;cursor:pointer}
+.ev-fchip.on{background:var(--ev-crimson);border-color:transparent;color:#fff}
+.ev-sline{margin-top:5px}
+.ev-status{padding:3px 8px;border:0;border-radius:99px;font:700 11px system-ui,sans-serif;cursor:pointer}
+.ev-status.s-interested{background:#e8f0fe;color:#2a5db0}
+.ev-status.s-applying{background:#fff3d6;color:#8a5a00}
+.ev-status.s-in{background:#e3f4e9;color:#1f6b3f}
+.ev-status.s-out{background:#eee;color:#777}
+.ev-si.is-out .ev-grow>b{opacity:.55}
 
 .site-nav{display:flex;gap:22px;padding:16px 28px;border-bottom:1px solid #eadfda;background:#fff;font:600 14px system-ui,sans-serif}
 .site-nav a{color:#241b1c;text-decoration:none}
