@@ -22,6 +22,8 @@ async function api(method, url, body) {
 
 /* ---------- state ---------- */
 let CLUBS = [], picks = [], groups = [], items = [], statuses = {}, CONF = {};
+let recommendations = [];
+let recommendationRequest = 0;
 let activeCat = 'All', statusFilter = 'all', kind = 'event', sortBy = 'prio', view = new Date(), selDay = null, gcolor = null, gchosen = false;
 let editingId = null;
 view.setDate(1);
@@ -103,6 +105,142 @@ function renderTabs() {
   $('tabs').innerHTML = cats.map(k => `<button class="ev-tab${k === activeCat ? ' on' : ''}" data-k="${esc(k)}">${esc(k)}<small>${k === 'All' ? CLUBS.length : counts[k]}</small></button>`).join('');
   $('tabs').querySelectorAll('.ev-tab').forEach(b => b.onclick = () => { activeCat = b.dataset.k; $('q').value = ''; $('clubs').scrollTop = 0; renderPicker(); });
 }
+/* ---------- personalized recommendations ---------- */
+
+async function loadRecommendations() {
+
+  const requestId = ++recommendationRequest;
+
+  if (!picks.some(p => statusOf(p.id) !== 'out')) {
+    recommendations = [];
+    renderRecommendations();
+    return;
+  }
+
+  try {
+
+    const result = await api('GET', '/api/recommendations');
+
+    // Ignore outdated responses
+    if (requestId !== recommendationRequest) return;
+
+    recommendations = result;
+
+    renderRecommendations();
+
+  } catch (e) {
+
+    if (requestId !== recommendationRequest) return;
+
+    $('recommendations').innerHTML =
+      '<div class="ev-empty">Could not load recommendations.</div>';
+
+  }
+}
+
+
+function renderRecommendations() {
+
+  const container = $('recommendations');
+
+  if (!picks.some(p => statusOf(p.id) !== 'out')) {
+
+    container.innerHTML = `
+      <div class="ev-empty">
+        Select clubs you are interested in to receive
+        personalized recommendations.
+      </div>
+    `;
+
+    return;
+  }
+
+  if (!recommendations.length) {
+
+    container.innerHTML = `
+      <div class="ev-empty">
+        No matching clubs found yet.
+        Try selecting more clubs.
+      </div>
+    `;
+
+    return;
+  }
+
+  container.innerHTML = recommendations.map((club, index) => `
+
+    <div class="ev-rec-card">
+
+      <div class="ev-rec-header">
+
+        <span class="ev-rec-rank">${index + 1}</span>
+
+        <div class="ev-grow">
+
+          <div class="ev-rec-name">
+            ${esc(club.name)}
+          </div>
+
+          <div class="ev-rec-category">
+            ${esc(club.cat)}
+          </div>
+
+        </div>
+
+        <span class="ev-rec-score">
+          ${club.score} pts
+        </span>
+
+      </div>
+
+      ${club.similar_to ? `
+        <div class="ev-rec-similar">
+          Similar to ${esc(club.similar_to)}
+        </div>
+      ` : ''}
+
+      <div class="ev-rec-reasons">
+
+        ${club.reasons.map(reason => `
+          <div class="ev-rec-reason">
+            ✓ ${esc(reason)}
+          </div>
+        `).join('')}
+
+      </div>
+
+      <div class="ev-rec-actions">
+
+        ${club.web ? `
+          <a href="${esc(club.web)}"
+             target="_blank"
+             rel="noopener">
+            Visit website ↗
+          </a>
+        ` : '<span class="ev-no">No website available</span>'}
+
+        <button type="button"
+                class="ev-rec-add"
+                data-id="${esc(club.id)}"
+                ${picks.length >= MAX ? 'disabled' : ''}>
+
+          ${picks.length >= MAX ? 'Club limit reached' : '+ Add club'}
+
+        </button>
+
+      </div>
+
+    </div>
+
+  `).join('');
+
+  container.querySelectorAll('.ev-rec-add').forEach(button => {
+
+    button.onclick = () => togglePick(button.dataset.id);
+
+  });
+
+}
 function renderPicker() {
   renderTabs();
   const q = $('q').value.toLowerCase(), full = picks.length >= MAX;
@@ -140,16 +278,67 @@ function renderSel() {
   $('sel').querySelectorAll('.ev-status').forEach(s => s.onchange = () => setStatus(s.dataset.id, s.value));
 }
 async function setStatus(id, status) {
-  const old = statuses[id]; statuses[id] = status; renderPicker();
-  try { await api('PUT', '/api/status', {club: id, status}); }
-  catch (e) { if (old) statuses[id] = old; else delete statuses[id]; renderPicker(); alert(e.message); }
+
+  const old = statuses[id];
+
+  statuses[id] = status;
+
+  renderPicker();
+
+  try {
+
+    await api('PUT', '/api/status', {
+      club: id,
+      status
+    });
+
+    await loadRecommendations();
+
+  } catch (e) {
+
+    if (old) {
+      statuses[id] = old;
+    } else {
+      delete statuses[id];
+    }
+
+    renderPicker();
+    await loadRecommendations();
+    alert(e.message);
+
+  }
+
 }
 const savePicks = () => api('PUT', '/api/picks', {picks});
 async function togglePick(id) {
-  if (picks.some(p => p.id === id)) return removeRow(id, false);
+
+  if (picks.some(p => p.id === id)) {
+    return removeRow(id, false);
+  }
+
   if (picks.length >= MAX) return;
-  picks.push({id, color: nextColor()}); renderAll();
-  try { await savePicks(); } catch (e) { picks = picks.filter(p => p.id !== id); renderAll(); alert(e.message); }
+
+  picks.push({
+    id,
+    color: nextColor()
+  });
+
+  renderAll();
+
+  try {
+
+    await savePicks();
+    await loadRecommendations();
+
+  } catch (e) {
+
+    picks = picks.filter(p => p.id !== id);
+    renderAll();
+    await loadRecommendations();
+    alert(e.message);
+
+  }
+
 }
 async function removeRow(id, isGroup) {
   const n = items.filter(i => i.club === id).length;
@@ -163,6 +352,7 @@ async function removeRow(id, isGroup) {
       picks = picks.filter(p => p.id !== id); await savePicks();
     }
     renderAll();
+    await loadRecommendations();
   } catch (e) { alert(e.message); }
 }
 function renderSwatches() {
@@ -391,6 +581,47 @@ $('date').value = ymd(new Date());
 $('cancelEdit').onclick = cancelEditing;
 
 renderAll();
+// Collapse and expand recommendations
+
+let recsCollapsed = localStorage.getItem('recsCollapsed') === 'true';
+
+function updateRecVisibility() {
+
+    $('recContent').hidden = recsCollapsed;
+
+    $('toggleRecs').textContent = recsCollapsed
+        ? 'Show recommendations ▼'
+        : 'Hide recommendations ▲';
+
+    $('toggleRecs').setAttribute(
+        'aria-expanded', String(!recsCollapsed)
+    );
+}
+
+$('toggleRecs').onclick = () => {
+
+    recsCollapsed = !recsCollapsed;
+
+    localStorage.setItem('recsCollapsed', recsCollapsed);
+
+    updateRecVisibility();
+};
+
+updateRecVisibility();
 api('GET', '/api/state').then(s => {
-  CLUBS = s.clubs; picks = s.picks; groups = s.groups; items = s.items.map(prep); statuses = s.statuses || {}; renderAll();
-}).catch(e => { $('clubs').innerHTML = `<div class="ev-empty">Couldn't load: ${esc(e.message)}</div>`; });
+
+  CLUBS = s.clubs;
+  picks = s.picks;
+  groups = s.groups;
+  items = s.items.map(prep);
+  statuses = s.statuses || {};
+
+  renderAll();
+  loadRecommendations();
+
+}).catch(e => {
+
+  $('clubs').innerHTML =
+    `<div class="ev-empty">Couldn't load: ${esc(e.message)}</div>`;
+
+});

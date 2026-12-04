@@ -5,7 +5,7 @@ import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from flask import Flask, abort, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request, redirect
 
 # Configure application
 app = Flask(__name__)
@@ -18,7 +18,110 @@ def calculator():
 EVENTS_DATA = Path(app.root_path) / "data"
 EVENTS_DB = Path(app.root_path) / "events.db"
 EVENTS_STATUSES = ("interested", "applying", "in", "out")
+# ---------- Club recommendation settings ----------
 
+STOP_WORDS = {
+    "harvard", "college", "undergraduate", "undergraduates",
+    "student", "students", "club", "society", "association",
+    "organization", "group", "chapter", "university",
+    "the", "of", "at", "and", "for", "in", "a", "an",
+    "to", "with", "team", "program", "initiative",
+    "board", "committee"
+}
+
+INTERESTS = {
+    "medicine and healthcare": [
+        "medicine", "medical", "health", "healthcare",
+        "clinical", "hospital", "premed", "surgery",
+        "cancer", "neuroscience", "ems", "global health"
+    ],
+    "biology and life sciences": [
+        "biology", "biotech", "biotechnology", "genetics",
+        "genomics", "biomedical", "neuroscience",
+        "biochemistry", "life science", "synthetic biology"
+    ],
+    "computer science and technology": [
+        "computer", "computing", "coding", "software",
+        "technology", "robotics", "hackathon", "cybersecurity",
+        "artificial intelligence", "ai", "data science"
+    ],
+    "engineering": [
+        "engineering", "engineers", "robotics", "design",
+        "aerospace", "mechanical", "electrical"
+    ],
+    "mathematics and statistics": [
+        "math", "mathematics", "statistics", "statistical",
+        "quantitative", "data", "actuarial"
+    ],
+    "science and research": [
+        "science", "scientific", "research", "physics",
+        "chemistry", "astronomy", "laboratory", "labs"
+    ],
+    "business and finance": [
+        "business", "finance", "investment", "investing",
+        "economics", "economic", "consulting", "capital",
+        "entrepreneurship", "entrepreneur", "startup"
+    ],
+    "politics and government": [
+        "politics", "political", "government", "democracy",
+        "democrats", "republicans", "policy", "diplomacy",
+        "international relations", "libertarian"
+    ],
+    "law and debate": [
+        "law", "legal", "debate", "debating",
+        "mock trial", "advocacy", "justice"
+    ],
+    "community service": [
+        "service", "volunteer", "volunteering", "outreach",
+        "community", "mentorship", "tutoring", "charity",
+        "philanthropy", "education", "mentoring"
+    ],
+    "environment and sustainability": [
+        "environment", "environmental", "climate",
+        "sustainability", "sustainable", "energy",
+        "conservation", "green", "ecology"
+    ],
+    "music": [
+        "music", "musical", "orchestra", "choir",
+        "chorus", "singing", "acapella", "a cappella",
+        "a capella", "jazz", "band", "chamber", "opera"
+    ],
+    "dance and performance": [
+        "dance", "dancing", "ballet", "theater",
+        "theatre", "performance", "acting", "ballroom",
+        "comedy", "improv"
+    ],
+    "visual arts": [
+        "art", "arts", "painting", "drawing", "design",
+        "photography", "fashion", "film", "cinema"
+    ],
+    "writing and journalism": [
+        "writing", "journalism", "journal", "magazine",
+        "newspaper", "publication", "literature",
+        "literary", "review", "poetry", "press"
+    ],
+    "sports and fitness": [
+        "sports", "athletics", "fitness", "running",
+        "soccer", "basketball", "tennis", "swimming",
+        "volleyball", "baseball", "badminton", "rugby",
+        "boxing", "climbing", "rowing", "archery"
+    ],
+    "mental health and wellness": [
+        "mental health", "wellness", "mindfulness",
+        "psychology", "counseling", "wellbeing"
+    ],
+    "games and strategy": [
+        "chess", "gaming", "games", "esports",
+        "strategy", "poker", "board games"
+    ]
+}
+
+STATUS_WEIGHTS = {
+    "interested": 1.0,
+    "applying": 1.25,
+    "in": 1.5,
+    "out": 0
+}
 
 def _events_run(sql, args=(), fetch=False):
     """Run one SQL statement. Returns rows if fetch=True, else the new row id."""
@@ -68,6 +171,182 @@ def _events_clubs():
         clubs.append({"id": cid, "name": r["name"], "cat": r.get("category") or "Other", "web": web})
     return clubs
 
+# ---------- Club recommendation algorithm ----------
+
+def get_keywords(name):
+    """Extract meaningful words from a club's name."""
+
+    words = re.findall(r"[a-z0-9]+", name.lower())
+
+    return {
+        word for word in words
+        if word not in STOP_WORDS and len(word) > 2
+    }
+
+
+def get_interests(name):
+    """Identify broader interests associated with a club."""
+
+    name = name.lower()
+    interests = set()
+
+    for interest, keywords in INTERESTS.items():
+        for keyword in keywords:
+
+            # Match whole words instead of partial words
+            pattern = r"\b" + re.escape(keyword) + r"\b"
+
+            if re.search(pattern, name):
+                interests.add(interest)
+                break
+
+    return interests
+
+
+def club_features(club):
+    """Extract the features used for recommendations."""
+
+    return {
+        "category": club["cat"],
+        "keywords": get_keywords(club["name"]),
+        "interests": get_interests(club["name"])
+    }
+
+
+def calculate_score(candidate, selected):
+    """Compare two clubs and calculate their similarity."""
+
+    score = 0
+
+    # 1. Category similarity
+    same_category = (
+        candidate["category"] == selected["category"]
+    )
+
+    if same_category:
+        score += 5
+
+    # 2. Shared meaningful words
+    shared_words = (
+        candidate["keywords"] & selected["keywords"]
+    )
+
+    score += 3 * len(shared_words)
+
+    # 3. Shared broader interests
+    shared_interests = (
+        candidate["interests"] & selected["interests"]
+    )
+
+    score += 2 * len(shared_interests)
+
+    return score, same_category, shared_words, shared_interests
+
+
+def recommend_clubs(clubs, picks, statuses, limit=10):
+    """Generate personalized club recommendations."""
+
+    selected_ids = {p["id"] for p in picks}
+
+    # Extract each club's features only once
+    features = {
+        club["id"]: club_features(club)
+        for club in clubs
+    }
+
+    # Selected clubs that indicate positive interest
+    selected = [
+        club for club in clubs
+        if club["id"] in selected_ids
+        and statuses.get(club["id"]) != "out"
+    ]
+
+    if not selected:
+        return []
+
+    recommendations = []
+
+    for candidate in clubs:
+
+        cid = candidate["id"]
+
+        # Do not recommend already selected or rejected clubs
+        if cid in selected_ids or statuses.get(cid) == "out":
+            continue
+
+        total_score = 0
+        matched_categories = set()
+        matched_words = set()
+        matched_interests = set()
+
+        best_match = None
+        best_score = 0
+
+        # Compare candidate against every selected club
+        for chosen in selected:
+
+            score, same_cat, words, interests = calculate_score(
+                features[cid],
+                features[chosen["id"]]
+            )
+
+            status = statuses.get(chosen["id"], "interested")
+            weight = STATUS_WEIGHTS.get(status, 1.0)
+
+            weighted_score = score * weight
+            total_score += weighted_score
+
+            if same_cat:
+                matched_categories.add(chosen["cat"])
+
+            matched_words.update(words)
+            matched_interests.update(interests)
+
+            if weighted_score > best_score:
+                best_score = weighted_score
+                best_match = chosen["name"]
+
+        # Do not recommend completely unrelated clubs
+        if total_score == 0:
+            continue
+
+        # Generate personalized explanations
+        reasons = []
+
+        if matched_interests:
+            reasons.append(
+                "Matches your interest in "
+                + ", ".join(sorted(matched_interests))
+            )
+
+        if matched_words:
+            reasons.append(
+                "Shared keywords: "
+                + ", ".join(sorted(matched_words))
+            )
+
+        if matched_categories:
+            reasons.append(
+                "Similar category: "
+                + ", ".join(sorted(matched_categories))
+            )
+
+        recommendations.append({
+            "id": cid,
+            "name": candidate["name"],
+            "cat": candidate["cat"],
+            "web": candidate["web"],
+            "score": round(total_score, 2),
+            "reasons": reasons,
+            "similar_to": best_match
+        })
+
+    # Highest scores first; alphabetical order breaks ties
+    recommendations.sort(
+        key=lambda club: (-club["score"], club["name"].lower())
+    )
+
+    return recommendations[:limit]
 
 def _events_uid():
     """Anonymous per-browser id sent by events.js. Swap for your login's user id if you add accounts."""
@@ -97,6 +376,10 @@ def _events_my_group_ids(uid):
     return {f"g{r['id']}" for r in _events_run("SELECT id FROM ev_groups WHERE uid=?", (uid,), fetch=True)}
 
 
+@app.route("/")
+def index():
+    return redirect("/events")
+    
 @app.route("/events")
 def events_page():
     return render_template("events.html")
@@ -112,6 +395,40 @@ def api_state():
     items = [_events_item(r) for r in _events_run("SELECT * FROM ev_items WHERE uid=? ORDER BY start", (uid,), fetch=True)]
     statuses = {r["club"]: r["status"] for r in _events_run("SELECT club, status FROM ev_status WHERE uid=?", (uid,), fetch=True)}
     return jsonify({"clubs": _events_clubs(), "picks": picks, "groups": groups, "items": items, "statuses": statuses})
+
+@app.route("/api/recommendations")
+def api_recommendations():
+
+    uid = _events_uid()
+
+    # Retrieve the user's selected clubs
+    prof = _events_run(
+        "SELECT picks FROM ev_profiles WHERE uid=?",
+        (uid,),
+        fetch=True
+    )
+
+    picks = json.loads(prof[0]["picks"]) if prof else []
+
+    # Retrieve the user's club status labels
+    statuses = {
+        r["club"]: r["status"]
+        for r in _events_run(
+            "SELECT club, status FROM ev_status WHERE uid=?",
+            (uid,),
+            fetch=True
+        )
+    }
+
+    clubs = _events_clubs()
+
+    recommendations = recommend_clubs(
+        clubs,
+        picks,
+        statuses
+    )
+
+    return jsonify(recommendations)
 
 
 @app.route("/api/picks", methods=["PUT"])

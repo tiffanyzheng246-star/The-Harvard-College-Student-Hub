@@ -151,6 +151,199 @@
 .ev-cancel-edit:hover {
     background: #f0f0f0;
 }
+/* ---------- Personalized recommendations ---------- */
+
+.ev-rec-section {
+    margin: 28px 0;
+    padding: 24px;
+    border: 1px solid #e2e2e2;
+    border-radius: 14px;
+    background: #fff;
+}
+
+.ev-rec-heading {
+    margin-bottom: 20px;
+}
+
+.ev-rec-eyebrow {
+    color: #a51c30;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.ev-rec-heading h2 {
+    margin: 8px 0;
+    font-size: 25px;
+}
+
+.ev-rec-heading p {
+    color: #777;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+#recommendations {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.ev-rec-card {
+    display: flex;
+    flex-direction: column;
+    padding: 18px;
+    border: 1px solid #e3e3e3;
+    border-radius: 10px;
+    background: #fff;
+    transition: 0.2s;
+}
+
+.ev-rec-card:hover {
+    border-color: #a51c30;
+    box-shadow: 0 3px 12px rgba(165, 28, 48, 0.08);
+}
+
+.ev-rec-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.ev-rec-rank {
+    background: #a51c30;
+    color: white;
+    border-radius: 50%;
+    width: 25px;
+    height: 25px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ev-rec-name {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.ev-rec-category {
+    color: #888;
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.ev-rec-score {
+    color: #2d8a5a;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ev-rec-similar {
+    margin-top: 14px;
+    color: #a51c30;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ev-rec-reasons {
+    margin: 12px 0;
+    flex-grow: 1;
+}
+
+.ev-rec-reason {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #666;
+    margin-bottom: 4px;
+}
+
+.ev-rec-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid #eee;
+}
+
+.ev-rec-actions a {
+    font-size: 12px;
+    color: #a51c30;
+    text-decoration: none;
+}
+
+.ev-rec-add {
+    background: #a51c30;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ev-rec-add:hover {
+    background: #821526;
+}
+
+.ev-rec-add:disabled {
+    background: #aaa;
+    cursor: not-allowed;
+}
+
+.ev-rec-footer {
+    margin-top: 16px;
+    font-size: 11px;
+    color: #888;
+    line-height: 1.5;
+}
+
+#recommendations > .ev-empty {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 700px) {
+    #recommendations {
+        grid-template-columns: 1fr;
+    }
+}
+/* Collapsible recommendations */
+
+.ev-rec-heading-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.ev-rec-toggle {
+    background: transparent;
+    color: #a51c30;
+    border: 1px solid #a51c30;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.ev-rec-toggle:hover {
+    background: #a51c30;
+    color: white;
+}
+
+#recContent[hidden] {
+    display: none;
+}
 .site-nav{display:flex;gap:22px;padding:16px 28px;border-bottom:1px solid #eadfda;background:#fff;font:600 14px system-ui,sans-serif}
 .site-nav a{color:#241b1c;text-decoration:none}
 .site-nav a:hover{color:#a51c30}

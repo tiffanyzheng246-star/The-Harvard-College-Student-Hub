@@ -36,6 +36,55 @@
     <div>
       <div class="ev-card">
         <h2 class="ev-h"><span class="ev-step">2</span>Add to calendar</h2>
+        <!-- Personalized club recommendations -->
+
+<section class="ev-rec-section">
+
+    <div class="ev-rec-heading">
+
+        <div class="ev-rec-heading-row">
+
+            <div>
+                <span class="ev-rec-eyebrow">
+                    DISCOVER YOUR COMMUNITY
+                </span>
+
+                <h2>Recommended for you</h2>
+            </div>
+
+            <button type="button"
+                    id="toggleRecs"
+                    class="ev-rec-toggle"
+                    aria-expanded="true"
+                    aria-controls="recContent">
+                Hide recommendations ▲
+            </button>
+
+        </div>
+
+        <p>
+            Explore Harvard organizations based on your
+            selected clubs and personal interests.
+        </p>
+
+    </div>
+
+    <div id="recContent">
+
+        <div id="recommendations">
+            <div class="ev-empty">
+                Select clubs to receive personalized recommendations.
+            </div>
+        </div>
+
+        <div class="ev-rec-footer">
+            Recommendations are generated using shared categories,
+            keywords, interests, and your club status labels.
+        </div>
+
+    </div>
+
+</section>
         <form id="iform">
           <div class="ev-seg" id="kind">
             <button type="button" data-k="event" class="on">Event</button>
