@@ -12,9 +12,9 @@
 </head>
 <body>
   <nav class="site-nav">
-    <a href="/">Home</a>
+    <a href="{{ url_for('events_page') }}">Calendar</a>
+    <a href="/smart-scheduler">Smart Scheduler</a>
     <a href="/calculator">Calculator</a>
-    <a href="{{ url_for('events_page') }}">Events</a>
   </nav>
   <main>
     {% block main %}{% endblock %}

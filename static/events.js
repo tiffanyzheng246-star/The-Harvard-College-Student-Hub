@@ -1006,6 +1006,7 @@ if (document.getElementById('ssForm')) {
         }).join('');
 
         ss('ssResult').hidden = false;
+        ss('ssDownload').hidden = false;
 
         ss('ssResult').scrollIntoView({
             behavior: 'smooth',
@@ -1119,6 +1120,7 @@ if (document.getElementById('ssForm')) {
         renderSchedulerTasks();
 
         ss('ssResult').hidden = true;
+        ss('ssDownload').hidden = true;
 
     };
 

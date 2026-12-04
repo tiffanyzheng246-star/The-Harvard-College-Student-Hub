@@ -140,7 +140,7 @@
 
     <!-- Step 3: Generated schedule -->
 
-    <section id="ssResult" hidden>
+    <section id="ssResult" class="pdf-export" hidden>
 
         <h2 class="ev-h">
             <span class="ev-step">3</span>
@@ -185,7 +185,14 @@
 
         <div id="ssCalendar" class="ss-week"></div>
 
-    </section>
+</section>
+
+    <button type="button"
+            class="download-btn"
+            id="ssDownload"
+            onclick="window.print()">
+        ↓ Download Smart Schedule PDF
+    </button>
 
 </div>
 
