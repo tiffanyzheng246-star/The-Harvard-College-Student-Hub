@@ -1,7 +1,7 @@
 if (document.getElementById('iform')) {
 /* Club calendar: pick clubs, track status, add events/deadlines, detect conflicts, calendar + to-do list. */
 const MAX = 15;
-const PALETTE = ['#a51c30','#2a6f97','#2d8a5a','#c77d0a','#7b4fa8','#d0475f','#177e89','#8a6d3b','#4361ee','#b5446e','#5f7a1f','#c1440e','#3d6b8e','#8e3b8f','#5c5c5c'];
+const PALETTE = ['#6f9a6c','#b98a7a','#8a7a64','#c28f6a','#7e8fa6','#a8788c','#5f8a85','#9a8a4f','#8b6f9a','#c07a72','#6d7f4a','#b5694a','#6f8aa0','#93708f','#7a726a'];
 const PR = {1:'High', 2:'Normal', 3:'Low'};
 const STATUS = {interested:'Interested', applying:'Applying', in:'Currently in', out:'Rejected / dropped'};
 const $ = id => document.getElementById(id);
