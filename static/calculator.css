@@ -193,3 +193,27 @@ body:has(#courses-section) .weight-total {
         margin-bottom: 10px;
     }
 }
+/* Current Term GPA Calculator */
+#term-gpa-calculator {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background: #f8f8f2;
+    border: 1px solid #dfe4d8;
+    border-radius: 14px;
+    padding: 20px;
+    margin: 20px 0;
+    min-height: 100px;
+}
+
+#term-gpa-calculator h3 {
+    display: block !important;
+    color: #536b4d;
+}
+#term-gpa-calculator button {
+    display: inline-block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background: #dce5d5 !important;
+    color: #344332 !important;
+}

@@ -602,7 +602,7 @@ function handleCurrentTermGPA() {
         });
     });
 
-    const result = document.getElementById("current-term-gpa-result");
+    const result = document.getElementById("term-gpa-result");
     const termGPA = weightedGPA(coursesForGPA);
 
     if (termGPA === null) {
@@ -986,8 +986,12 @@ function init()
     document.querySelector("#calculate-grade-cap")
     .addEventListener("click", handleGradeCap);
 
-    document.querySelector("#calculate-current-term-gpa")
-    .addEventListener("click", handleCurrentTermGPA);
+    const currentTermButton =
+    document.getElementById("calculate-current-term-gpa");
+
+    if (currentTermButton) {
+    currentTermButton.addEventListener("click", handleCurrentTermGPA);
+    }
 
     const courseList = document.getElementById("course-list");
 

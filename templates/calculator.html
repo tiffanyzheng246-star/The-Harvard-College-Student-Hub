@@ -18,7 +18,19 @@
         <div id="course-list"></div>
         
         <!-- TODO: "Add course" button (id, type="button") -->
-         <button id="add-course" type="button">Add Course</button>
+         <button type="button" id="add-course">Add Course</button>
+
+         <!-- CURRENT TERM GPA CALCULATOR -->
+        <div id="term-gpa-calculator">
+            <h3>Current Term GPA Calculator</h3>
+            <p>Calculate your GPA using all courses and grades entered above.</p>
+
+            <button id="calculate-current-term-gpa" type="button">
+                Calculate Current Term GPA
+            </button>
+
+            <p id="term-gpa-result" aria-live="polite"></p>
+        </div>
     </section>
 
     <!-- ========== SECTION 2: CUMULATIVE GPA ========== -->
@@ -40,10 +52,11 @@
             <input type="number" id="prior-credits" min="0" step="any">
         </label>
 
-         <button id="calculate-cumulative-gpa" type="button">Calculate Cumulative GPA</button>
+         <button id="calculate-cumulative-gpa" type="button">
+            Calculate Cumulative GPA
+         </button>
 
-        <p id="term-gpa-result"></p>
-        <p id="cumulative-gpa-result"></p>
+         <p id="cumulative-gpa-result"></p>
 
         <!-- What-if: target cumulative GPA -->
         <div id="cumulative-whatif">
