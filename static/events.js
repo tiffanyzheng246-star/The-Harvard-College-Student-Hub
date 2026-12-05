@@ -21,6 +21,8 @@ async function api(method, url, body) {
   return data;
 }
 
+/* The following code was generated with the help of ChatGPT, who helped to write code to execute the functionalities/interactivity of the website.
+   I [cs50 student] prompted ChatGPT to design specific features on the website, and it helped to write the code to achieve these functionalities */
 /* ---------- state ---------- */
 let CLUBS = [], picks = [], groups = [], items = [], statuses = {}, CONF = {};
 let recommendations = [];
