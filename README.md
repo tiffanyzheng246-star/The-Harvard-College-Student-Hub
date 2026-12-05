@@ -5,7 +5,7 @@ The Harvard College Student Hub is an all-in-one calendar, grade calculator, and
 
 On the extracurricular and calendar planning components of the app, users can first select clubs they are in or interested in, with the app helping to provide recommendations for similar organizations to join. Next, students can add events or deadlines for any groups they are in, including clubs, courses, or other categories they choose to add. They may then choose to assign different priorities to the commitments that they add, with the calendar and to-do list providing a clean display of upcoming tasks or events. Finally, the smart-scheduler helps the Harvard student to optimize their schedule, factoring in eating and sleeping schedules, events, preferred study and break duration, as well as event priority to create a weekly hour-by-hour schedule for students that will allow them to dedicate time for all of their most stressful activities accordingly. With this app, Harvard students can both track their academics and extracurriculars but also get live recommendations, positioning the app as a virtual planner and advisor to help students manage their semester at college!
 
-Video Introduction URL:
+Video Introduction URL: https://youtu.be/PmJS4OUixX0
 
 Requirements:
 1. The project runs in GitHub codespace and requires:
@@ -15,7 +15,7 @@ Requirements:
 5. Modern Web Browser with JavaScript
 
 Setup:
-1. Download the project repository from Github here: 
+1. Download the project repository from Github here
 2. Extract the ZIP file
 3. Upload the project repository to coding environment
 4. Navigate to project folder
