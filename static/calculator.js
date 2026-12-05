@@ -1,3 +1,5 @@
+// Claude generated a blank skeleton for me with TODOs 
+
 // ---------- 1. CONSTANTS (change numbers here, nowhere else) ----------
 
 const GRADE_SCALE = [
