@@ -15,12 +15,6 @@ const GRADE_SCALE = [
     { minPercent: 0, letter: "F", points: 0.0 }
 ];
 
-// TODO: grade cap numbers from the official Harvard policy you
-// confirmed (percentage, any fixed extra count, rounding rule).
-const GRADE_CAP = {
-    // TODO
-};
-
 
 // ---------- 2. PURE MATH (never touches the page) ----------
 // Convert one assignment into a percentage
@@ -162,6 +156,22 @@ function cumulativeGPA(priorGPA, priorCredits, termGPA, termCredits)
 
     return(previousPoints + newPoints) / (priorCredits + termCredits);
 
+}
+
+function neededTermGPA(priorGPA, priorCredits, termCredits, targetGPA) {
+    if (priorCredits < 0 || termCredits <= 0) {
+        return null;
+    }
+
+    const needed = (
+        targetGPA * (priorCredits + termCredits)
+        - priorGPA * priorCredits
+    ) / termCredits;
+
+    return {
+        needed: needed,
+        impossible: needed > 4.0
+    };
 }
 
 // Calculate What-if score or target score
@@ -562,6 +572,47 @@ function showCumulativeWhatIf(result)
 
 // ---------- 6. BUTTON ACTIONS ----------
 
+function handleCurrentTermGPA() {
+    const courseCards = document.querySelectorAll(".course-card");
+    const coursesForGPA = [];
+
+    courseCards.forEach(courseCard => {
+        const course = readCourse(courseCard);
+        const results = courseGrade(course.categories);
+
+        // Skip courses without grades or valid credits.
+        if (
+            results.percent === null ||
+            !Number.isFinite(course.credits) ||
+            course.credits <= 0
+        ) {
+            return;
+        }
+
+        const grade = percentToGrade(results.percent);
+
+        if (grade === null) return;
+
+        coursesForGPA.push({
+            points: grade.points,
+            credits: course.credits
+        });
+    });
+
+    const result = document.getElementById("current-term-gpa-result");
+    const termGPA = weightedGPA(coursesForGPA);
+
+    if (termGPA === null) {
+        result.textContent =
+            "Enter course grades and credits to calculate your term GPA.";
+        return;
+    }
+
+    result.textContent =
+        "Your current term GPA is " + termGPA.toFixed(2) +
+        " (based on " + coursesForGPA.length + " courses).";
+}
+
 function handleCalculateCourse(courseCard) 
 {
     // Read the information entered in this course card
@@ -931,6 +982,9 @@ function init()
 {
     document.querySelector("#calculate-grade-cap")
     .addEventListener("click", handleGradeCap);
+
+    document.querySelector("#calculate-current-term-gpa")
+    .addEventListener("click", handleCurrentTermGPA);
 
     const courseList = document.getElementById("course-list");
 
