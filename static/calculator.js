@@ -416,6 +416,7 @@ function showCourseResults(courseCard, results)
         "GPA points: " + grade.points.toFixed(2);
 }
 
+// ChatGPT helped me walk through the logic behind this section
 // Rebuilds #cumulative-course-summary from every course card
 // (name, percent, letter, points, credits).
 function refreshCumulativeSummary() 
